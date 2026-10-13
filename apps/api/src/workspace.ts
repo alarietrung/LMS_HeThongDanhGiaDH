@@ -148,11 +148,12 @@ export class WorkspaceController {
       (t.user_id !== user(r).id && !can(r, "system.manage"))
     )
       throw new ForbiddenException();
+    const p = paging(r);
     return ok({
       ticket: t,
       replies: await this.db.q(
-        "SELECT p.*,u.name author FROM support_replies p JOIN users u ON u.id=p.author_id WHERE ticket_id=$1 ORDER BY p.created_at LIMIT 100",
-        [id],
+        "SELECT p.*,u.name author FROM support_replies p JOIN users u ON u.id=p.author_id WHERE ticket_id=$1 ORDER BY p.created_at LIMIT $2 OFFSET $3",
+        [id, p.limit, p.offset],
       ),
     });
   }
@@ -208,7 +209,7 @@ export class WorkspaceController {
     await access(this.db, r, sid, "analytics.view");
     return ok(
       await this.db.q(
-        `SELECT lo.id,lo.code,lo.description,lo.plo,lo.threshold,u.id user_id,u.name student,coalesce(sum(g.score/g.max_score*om.weight),0) attainment,coalesce(sum(om.weight) FILTER(WHERE g.id IS NOT NULL),0) assessed_weight FROM learning_outcomes lo JOIN enrollments e ON e.section_id=lo.section_id AND e.kind='STUDENT' AND e.active JOIN users u ON u.id=e.user_id LEFT JOIN outcome_mappings om ON om.outcome_id=lo.id LEFT JOIN grades g ON g.source_id=om.assignment_id AND g.source_type='ASSIGNMENT' AND g.user_id=u.id AND g.status='RELEASED' WHERE lo.section_id=$1 GROUP BY lo.id,u.id ORDER BY lo.code,u.name LIMIT 1000`,
+        `SELECT lo.id,lo.code,lo.description,lo.plo,lo.threshold,u.id user_id,u.name student,coalesce(sum(g.score/g.max_score*om.weight),0) attainment,coalesce(sum(om.weight) FILTER(WHERE g.id IS NOT NULL),0) assessed_weight FROM learning_outcomes lo JOIN enrollments e ON e.section_id=lo.section_id AND e.kind='STUDENT' AND e.active JOIN users u ON u.id=e.user_id LEFT JOIN outcome_mappings om ON om.outcome_id=lo.id LEFT JOIN grades g ON g.source_id=om.assignment_id AND g.source_type='ASSIGNMENT' AND g.user_id=u.id AND g.status='RELEASED' WHERE lo.section_id=$1 GROUP BY lo.id,u.id ORDER BY lo.code,u.name`,
         [sid],
       ),
     );

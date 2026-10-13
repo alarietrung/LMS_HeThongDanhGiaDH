@@ -183,7 +183,8 @@ export function SupportThread({
   ticketId: string;
   staff?: boolean;
 }) {
-  const { data, error, loading } = useApi(`/support/${ticketId}`),
+  const [page, setPage] = useState(1);
+  const { data, error, loading } = useApi(`/support/${ticketId}?page=${page}`),
     { refresh, toast } = useSession();
   return (
     <State loading={loading} error={error}>
@@ -199,6 +200,7 @@ export function SupportThread({
               <p className="readable">{r.content}</p>
             </article>
           ))}
+          <Pager page={page} setPage={setPage} next={data.replies.length === 30} />
           <Form
             resetOnSuccess
             label="Gửi phản hồi"

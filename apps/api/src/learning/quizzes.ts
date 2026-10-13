@@ -75,14 +75,20 @@ export async function finalize(tx: Query, attempt: Row) {
     "UPDATE quiz_attempts SET score=$2,max_score=$3,status=$4,submitted_at=now() WHERE id=$1 RETURNING *",
     [attempt.id, score, max, status],
   );
+  const highest = await tx.one(
+    "SELECT max(score) as max_score FROM quiz_attempts WHERE quiz_id=$1 AND user_id=$2 AND status<>'IN_PROGRESS'",
+    [attempt.quiz_id, attempt.user_id]
+  );
+  const effectiveScore = highest && highest.max_score != null ? Number(highest.max_score) : score;
+
   await tx.q(
-    `INSERT INTO grades(section_id,user_id,source_type,source_id,title,category,score,max_score,status) VALUES($1,$2,'QUIZ',$3,$4,'Quiz',$5,$6,'DRAFT') ON CONFLICT(user_id,source_type,source_id) DO UPDATE SET score=excluded.score,max_score=excluded.max_score,status='DRAFT',updated_at=now()`,
+    `INSERT INTO grades(section_id,user_id,source_type,source_id,title,category,score,max_score,status) VALUES($1,$2,'QUIZ',$3,$4,'Quiz',$5,$6,'DRAFT') ON CONFLICT(user_id,source_type,source_id) DO UPDATE SET score=excluded.score,max_score=excluded.max_score,status=CASE WHEN grades.status='RELEASED' THEN 'RELEASED' ELSE 'DRAFT' END,updated_at=now()`,
     [
       qz.section_id,
       attempt.user_id,
       attempt.quiz_id,
       qz.title,
-      score,
+      effectiveScore,
       max || 1,
     ],
   );
@@ -380,15 +386,23 @@ export class QuizController {
           "UPDATE quiz_attempts SET score=$2,status='GRADED',review_feedback=$3,manual_scores=$4 WHERE id=$1 RETURNING *",
           [aid, score, b.feedback, JSON.stringify(b.scores)],
         );
-        const latest = await tx.one(
-          "SELECT id FROM quiz_attempts WHERE quiz_id=$1 AND user_id=$2 AND status<>'IN_PROGRESS' ORDER BY attempt DESC LIMIT 1",
-          [a.quiz_id, a.user_id],
+        const highest = await tx.one(
+          "SELECT max(score) as max_score FROM quiz_attempts WHERE quiz_id=$1 AND user_id=$2 AND status<>'IN_PROGRESS'",
+          [a.quiz_id, a.user_id]
         );
-        if (latest?.id === aid)
-          await tx.q(
-            "UPDATE grades SET score=$3,feedback=$4,graded_by=$5,status='DRAFT',updated_at=now() WHERE source_type='QUIZ' AND source_id=$1 AND user_id=$2",
-            [a.quiz_id, a.user_id, score, b.feedback, user(r).id],
-          );
+        const effectiveScore = highest && highest.max_score != null ? Number(highest.max_score) : score;
+
+        const bestAttempt = await tx.one(
+          "SELECT * FROM quiz_attempts WHERE quiz_id=$1 AND user_id=$2 AND status<>'IN_PROGRESS' AND score=$3 ORDER BY submitted_at DESC LIMIT 1",
+          [a.quiz_id, a.user_id, effectiveScore]
+        );
+
+        const targetFeedback = bestAttempt ? bestAttempt.review_feedback : b.feedback;
+
+        await tx.q(
+          "UPDATE grades SET score=$3,feedback=$4,graded_by=$5,status=CASE WHEN status='RELEASED' THEN 'RELEASED' ELSE 'DRAFT' END,updated_at=now() WHERE source_type='QUIZ' AND source_id=$1 AND user_id=$2",
+          [a.quiz_id, a.user_id, effectiveScore, targetFeedback, user(r).id],
+        );
         await audit(
           tx,
           r,

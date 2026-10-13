@@ -176,11 +176,13 @@ export class SocialController {
     return ok(b);
   }
   @Get("contacts") async contacts(@Req() r: any) {
+    const p = paging(r);
     return ok(
       await this.db.q(
-        "SELECT DISTINCT u.id,u.name FROM users u JOIN enrollments e ON e.user_id=u.id JOIN enrollments me ON me.section_id=e.section_id WHERE me.user_id=$1 AND e.active AND me.active AND u.id<>$1 ORDER BY u.name LIMIT 100",
-        [user(r).id],
+        "SELECT DISTINCT u.id,u.name FROM users u JOIN enrollments e ON e.user_id=u.id JOIN enrollments me ON me.section_id=e.section_id WHERE me.user_id=$1 AND e.active AND me.active AND u.id<>$1 ORDER BY u.name LIMIT $2 OFFSET $3",
+        [user(r).id, p.limit, p.offset],
       ),
+      p,
     );
   }
   @Get("messages") async messages(@Req() r: any) {
@@ -239,11 +241,13 @@ export class SocialController {
     );
   }
   @Get("tasks") async tasks(@Req() r: any) {
+    const p = paging(r);
     return ok(
       await this.db.q(
-        `SELECT a.id,a.section_id,a.title,a.due_at,s.name section,c.name course,(SELECT max(created_at) FROM submissions WHERE assignment_id=a.id AND user_id=$1) submitted_at FROM assignments a JOIN sections s ON s.id=a.section_id JOIN course_offerings o ON o.id=s.offering_id JOIN courses c ON c.id=o.course_id JOIN enrollments e ON e.section_id=s.id WHERE e.user_id=$1 AND e.active AND a.status='PUBLISHED' AND a.deleted_at IS NULL ORDER BY a.due_at LIMIT 100`,
-        [user(r).id],
+        `SELECT a.id,a.section_id,a.title,a.due_at,s.name section,c.name course,(SELECT max(created_at) FROM submissions WHERE assignment_id=a.id AND user_id=$1) submitted_at FROM assignments a JOIN sections s ON s.id=a.section_id JOIN course_offerings o ON o.id=s.offering_id JOIN courses c ON c.id=o.course_id JOIN enrollments e ON e.section_id=s.id WHERE e.user_id=$1 AND e.active AND a.status='PUBLISHED' AND a.deleted_at IS NULL ORDER BY a.due_at LIMIT $2 OFFSET $3`,
+        [user(r).id, p.limit, p.offset],
       ),
+      p,
     );
   }
   @Get("search") async search(@Req() r: any) {
@@ -265,11 +269,13 @@ export class SocialController {
     );
   }
   @Get("support") async tickets(@Req() r: any) {
+    const p = paging(r);
     return ok(
       await this.db.q(
-        "SELECT * FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",
-        [user(r).id],
+        "SELECT * FROM support_tickets WHERE user_id=$1 ORDER BY created_at DESC LIMIT $2 OFFSET $3",
+        [user(r).id, p.limit, p.offset],
       ),
+      p,
     );
   }
   @Get("courses/:sid/analytics") async analytics(
@@ -284,7 +290,7 @@ export class SocialController {
  (SELECT round(avg(score/max_score*100),1) FROM grades WHERE section_id=$1 AND user_id=u.id AND status='RELEASED') average,
  (SELECT round(100.0*count(*) FILTER(WHERE ar.status IN ('PRESENT','LATE'))/nullif(count(*),0),1) FROM attendance_records ar JOIN attendance_sessions a ON a.id=ar.session_id WHERE a.section_id=$1 AND ar.user_id=u.id) attendance,
  (SELECT count(*) FROM item_progress ip JOIN module_items i ON i.id=ip.item_id JOIN modules m ON m.id=i.module_id WHERE m.section_id=$1 AND ip.user_id=u.id) completed
- FROM users u JOIN enrollments e ON e.user_id=u.id WHERE e.section_id=$1 AND e.kind='STUDENT' AND e.active ORDER BY u.name LIMIT 100`,
+ FROM users u JOIN enrollments e ON e.user_id=u.id WHERE e.section_id=$1 AND e.kind='STUDENT' AND e.active ORDER BY u.name`,
         [sid],
       ),
     );

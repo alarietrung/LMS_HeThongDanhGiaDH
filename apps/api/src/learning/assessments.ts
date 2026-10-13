@@ -251,23 +251,48 @@ export class AssessmentController {
     }
     return ok(
       await this.db.tx(async (tx) => {
+        await tx.q(
+          "UPDATE submissions SET status='GRADED', score=$2, feedback=$3, rubric_scores=$4, graded_by=$5, graded_at=now() WHERE id=$1",
+          [
+            id,
+            b.score,
+            b.feedback,
+            JSON.stringify(b.rubric_scores),
+            user(r).id,
+          ]
+        );
+
+        const highest = await tx.one(
+          "SELECT max(score) as max_score FROM submissions WHERE assignment_id=$1 AND user_id=$2 AND status='GRADED'",
+          [a.id, sub.user_id]
+        );
+        const effectiveScore = highest && highest.max_score != null ? Number(highest.max_score) : b.score;
+
+        const bestSub = await tx.one(
+          "SELECT * FROM submissions WHERE assignment_id=$1 AND user_id=$2 AND status='GRADED' AND score=$3 ORDER BY graded_at DESC LIMIT 1",
+          [a.id, sub.user_id, effectiveScore]
+        );
+
+        const targetFeedback = bestSub ? bestSub.feedback : b.feedback;
+        const targetRubric = bestSub ? JSON.stringify(bestSub.rubric_scores) : JSON.stringify(b.rubric_scores);
+        const targetGrader = bestSub ? bestSub.graded_by : user(r).id;
+
         const g = await tx.one(
-          `INSERT INTO grades(section_id,user_id,source_type,source_id,title,category,score,max_score,feedback,rubric_scores,graded_by,status) VALUES($1,$2,'ASSIGNMENT',$3,$4,$5,$6,$7,$8,$9,$10,'DRAFT') ON CONFLICT(user_id,source_type,source_id) DO UPDATE SET score=excluded.score,feedback=excluded.feedback,rubric_scores=excluded.rubric_scores,graded_by=excluded.graded_by,status='DRAFT',updated_at=now() RETURNING *`,
+          `INSERT INTO grades(section_id,user_id,source_type,source_id,title,category,score,max_score,feedback,rubric_scores,graded_by,status) VALUES($1,$2,'ASSIGNMENT',$3,$4,$5,$6,$7,$8,$9,$10,'DRAFT') ON CONFLICT(user_id,source_type,source_id) DO UPDATE SET score=excluded.score,feedback=excluded.feedback,rubric_scores=excluded.rubric_scores,graded_by=excluded.graded_by,status=CASE WHEN grades.status='RELEASED' THEN 'RELEASED' ELSE 'DRAFT' END,updated_at=now() RETURNING *`,
           [
             a.section_id,
             sub.user_id,
             a.id,
             a.title,
             a.category,
-            b.score,
+            effectiveScore,
             a.points,
-            b.feedback,
-            JSON.stringify(b.rubric_scores),
-            user(r).id,
+            targetFeedback,
+            targetRubric,
+            targetGrader,
           ],
         );
-        await tx.q("UPDATE submissions SET status='GRADED' WHERE id=$1", [id]);
-        await audit(tx, r, "SUBMISSION_GRADED", "grade", g!.id, null, b);
+        await audit(tx, r, "SUBMISSION_GRADED", "grade", g!.id, null, { ...b, effectiveScore });
         return g;
       }),
     );

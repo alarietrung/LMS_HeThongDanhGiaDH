@@ -264,6 +264,29 @@ test("Draft grades remain private; release delivers grade and notification", asy
     ),
   );
 });
+test("Assignment grading enforces highest score and keeps published grade visible", async () => {
+  const history = await request(student, `/api/v1/assignments/${assignment.id}/submissions`);
+  const subA = history.data.find(x => x.attempt === 1);
+  const subB = history.data.find(x => x.attempt === 2);
+  
+  assert.equal(Number((await request(student, `/api/v1/courses/${sid}/gradebook`)).data.grades[0].score), 8.5);
+
+  const gA = await request(lecturer, `/api/v1/submissions/${subA.id}/grade`, "POST", { score: 7, feedback: "Okay" });
+  assert.equal(gA.status, 201);
+  assert.equal(Number(gA.data.score), 8.5, "Effective grade should remain 8.5");
+
+  let list = await request(student, `/api/v1/courses/${sid}/gradebook`);
+  assert.equal(Number(list.data.grades[0].score), 8.5);
+  assert.equal(list.data.grades[0].status, "RELEASED", "Published grade should remain visible");
+
+  const gA2 = await request(lecturer, `/api/v1/submissions/${subA.id}/grade`, "POST", { score: 9, feedback: "Excellent" });
+  assert.equal(gA2.status, 201);
+  assert.equal(Number(gA2.data.score), 9, "Effective grade should update to 9");
+  
+  list = await request(student, `/api/v1/courses/${sid}/gradebook`);
+  assert.equal(Number(list.data.grades[0].score), 9);
+  assert.equal(list.data.grades[0].status, "RELEASED");
+});
 test("Grade weights must sum to 100 and excessive grades are rejected", async () => {
   assert.equal(
     (
@@ -918,7 +941,7 @@ test("Teaching queue, class management and CLO report enforce roles", async () =
   const row = report.data.find(
     (r) => r.id === clo.data.id && r.user_id === student.me.id,
   );
-  assert.equal(Number(row.attainment), 85);
+  assert.equal(Number(row.attainment), 90);
   assert.equal(Number(row.assessed_weight), 100);
   assert.equal(
     Number(

@@ -18,7 +18,7 @@ test(
         (
           await db.q("SELECT version FROM schema_migrations ORDER BY version")
         ).map((r) => r.version),
-        ["001_initial", "002_workspace_indexes"],
+        ["001_initial", "002_workspace_indexes", "003_submission_grades"],
       );
       await db.q("INSERT INTO institutions(name) VALUES('Migration fixture')");
       await db.onModuleDestroy();
@@ -30,7 +30,7 @@ test(
       );
       assert.equal(
         Number((await db.one("SELECT count(*) n FROM schema_migrations")).n),
-        2,
+        3,
       );
       await db.q(
         "UPDATE schema_migrations SET checksum='intentional-test-mismatch' WHERE version='001_initial'",
