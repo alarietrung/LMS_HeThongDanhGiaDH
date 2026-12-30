@@ -1,6 +1,7 @@
 import { ContentModule } from "./content";
 import { WorkspaceModule } from "./workspace";
 import { PackageModule } from "./packages";
+import { RemuiModule } from "./remui";
 import "reflect-metadata";
 import "dotenv/config";
 import { NestFactory } from "@nestjs/core";
@@ -130,6 +131,7 @@ class HealthController {
     AdminModule,
     MicrosoftModule,
     FileModule,
+    RemuiModule,
   ],
   controllers: [HealthController],
 })

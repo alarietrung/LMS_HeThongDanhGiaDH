@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Patch,
+  Delete,
   Param,
   Req,
   Res,
@@ -186,7 +187,7 @@ export class FileController {
         mime,
         file.size,
         key,
-        hash(file.buffer.toString("base64")),
+        hash(file.buffer),
       ],
     );
     return ok(row);
@@ -235,7 +236,7 @@ export class FileController {
     const mime = await validate(f.name, data);
     await this.db.q(
       "UPDATE file_assets SET status='READY',mime=$2,checksum=$3 WHERE id=$1",
-      [id, mime, hash(data.toString("base64"))],
+      [id, mime, hash(data)],
     );
     return ok({ id, name: f.name, size: f.size, mime });
   }
@@ -277,6 +278,24 @@ export class FileController {
     return res.send(
       await fs.readFile(path.resolve(".data/files", f.storage_key)),
     );
+  }
+  @Delete("files/:id") async remove(
+    @Req() r: any,
+    @Param("id") fid: string,
+  ) {
+    const f = await owned(this.db, "file_assets", fid),
+      s = await access(this.db, r, f.section_id, "course.view", true);
+    if (f.owner_id !== user(r).id && !s.manage)
+      throw new ForbiddenException("Bạn không có quyền xóa tệp này.");
+    await this.db.q("DELETE FROM file_assets WHERE id=$1", [fid]);
+    const container = blob();
+    if (container) {
+      await container.getBlockBlobClient(f.storage_key).deleteIfExists().catch(() => {});
+    } else {
+      await fs.unlink(path.resolve(".data/files", f.storage_key)).catch(() => {});
+    }
+    await audit(this.db, r, "FILE_DELETED", "file", fid, { name: f.name });
+    return ok({ deleted: true });
   }
 }
 @Module({ controllers: [FileController] })

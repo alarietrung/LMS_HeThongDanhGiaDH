@@ -16,7 +16,8 @@ export const url = z
   .url()
   .refine((v) => /^https?:\/\//.test(v), "Chỉ chấp nhận liên kết HTTP/HTTPS");
 export const id = () => randomUUID();
-export const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+export const hash = (v: string | Buffer) =>
+  createHash("sha256").update(v).digest("hex");
 export const ok = (data: any, meta: Row = {}) => ({ data, meta });
 export function parse<T>(schema: z.ZodType<T>, input: unknown): T {
   const r = schema.safeParse(input);
@@ -46,7 +47,7 @@ export async function access(
   sectionId: string,
   p = "course.view",
   write = false,
-) {
+): Promise<Row> {
   parse(uuid, sectionId);
   permission(req, p);
   const section = await db.one(
