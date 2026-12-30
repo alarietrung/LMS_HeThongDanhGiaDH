@@ -8,13 +8,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@azure/msal-node": "5.1.5",
+    "@azure/msal-node": "^7.2.5",
     "@azure/storage-blob": "^12.29.0",
     "@electric-sql/pglite": "^0.3.14",
     "@nestjs/common": "^11.1.0",
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
-    "bullmq": "^5.58.0",
+    "bullmq": "^6.9.8",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.2.0",
     "express": "^5.1.0",

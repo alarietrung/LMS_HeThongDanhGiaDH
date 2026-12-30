@@ -28,6 +28,9 @@ export async function maintain(db: Db) {
     }
     await tx.q("DELETE FROM auth_states WHERE expires_at<now()");
     await tx.q("DELETE FROM sessions WHERE expires_at<now()");
+    await tx.q(
+      "DELETE FROM file_assets WHERE status='PENDING' AND created_at<now()-interval '24 hours'",
+    );
   });
 }
 
@@ -73,16 +76,18 @@ export class Jobs implements OnModuleDestroy {
           JSON.stringify({ event: "queue_error", message: error.message }),
         ),
       );
-      await this.queue.add(
+      await this.queue.upsertJobScheduler(
         "maintenance",
-        {},
+        { every: 15000 },
         {
-          jobId: "maintenance",
-          repeat: { every: 15000 },
-          attempts: 3,
-          backoff: { type: "exponential", delay: 1000 },
-          removeOnComplete: 50,
-          removeOnFail: 100,
+          name: "maintenance",
+          data: {},
+          opts: {
+            attempts: 3,
+            backoff: { type: "exponential", delay: 1000 },
+            removeOnComplete: 50,
+            removeOnFail: 100,
+          },
         },
       );
     } else {
