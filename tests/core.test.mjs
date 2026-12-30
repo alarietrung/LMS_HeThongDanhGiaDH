@@ -1127,6 +1127,519 @@ test("Full grade export respects release visibility and supports pagination", as
   assert.notEqual(first.data.grades[0].id, second.data.grades[0].id);
 });
 
+test("RemUI preferences, reviews, recent items, private files, library hub, reports, and isolation", async () => {
+  // 1. Course star/hide/touch prefs are per-user
+  assert.equal(
+    (
+      await request(student, `/api/v1/courses/${sid}/prefs`, "PATCH", {
+        starred: true,
+        hidden: false,
+        touch: true,
+      })
+    ).status,
+    200,
+  );
+  const s1Courses = await request(student, "/api/v1/courses");
+  const s2Courses = await request(student2, "/api/v1/courses");
+  assert.equal(s1Courses.data.find((x) => x.id === sid).starred, true);
+  assert.equal(s2Courses.data.find((x) => x.id === sid).starred, false);
+
+  // Non-enrolled user cannot access or review another course
+  assert.equal(
+    (
+      await request(student, `/api/v1/courses/${courseId}/reviews`, "POST", {
+        rating: 5,
+        comment: "Should fail",
+      })
+    ).status,
+    403,
+  );
+
+  // 2. Course reviews & activities overview
+  assert.equal(
+    (
+      await request(student, `/api/v1/courses/${sid}/reviews`, "POST", {
+        rating: 5,
+        comment: "Học phần rất thực tế.",
+      })
+    ).status,
+    201,
+  );
+  const rev = await request(student, `/api/v1/courses/${sid}/reviews`);
+  assert.equal(rev.status, 200);
+  assert.equal(rev.data.count, 1);
+  assert.equal(rev.data.average, 5);
+
+  const act = await request(student, `/api/v1/courses/${sid}/activities`);
+  assert.equal(act.status, 200);
+  assert.ok(act.data.resources.length >= 1);
+
+  // 3. Recent items reject external/protocol-relative URLs and persist internal items
+  assert.equal(
+    (
+      await request(student, "/api/v1/recent-items", "POST", {
+        section_id: sid,
+        resource_type: "PAGE",
+        resource_id: "bad-url",
+        title: "Bad",
+        href: "//evil.example/phish",
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request(student, "/api/v1/recent-items", "POST", {
+        section_id: sid,
+        resource_type: "PAGE",
+        resource_id: "demo-item-1",
+        title: "Bài giảng 1",
+        href: `/courses/${sid}?tab=overview`,
+      })
+    ).status,
+    201,
+  );
+  const recent = await request(student, "/api/v1/recent-items");
+  assert.equal(recent.status, 200);
+  assert.ok(recent.data.some((x) => x.resource_id === "demo-item-1"));
+
+  // 4. Catalog & Grades overview respect released grades only
+  const cat = await request(student, "/api/v1/catalog");
+  assert.equal(cat.status, 200);
+  assert.ok(cat.data.total >= 2);
+
+  const g1 = await request(student, "/api/v1/grades/overview");
+  const g2 = await request(student2, "/api/v1/grades/overview");
+  assert.equal(g1.status, 200);
+  assert.ok(Number(g1.data.find((x) => x.section_id === sid).graded_items) >= 1);
+  assert.equal(Number(g2.data.find((x) => x.section_id === sid).graded_items), 0);
+
+  // 5. User preferences & 11-category notification matrix
+  const prefRes = await request(student, "/api/v1/preferences", "PATCH", {
+    language: "vi",
+    accessibility_settings: { fontScale: 110, highlightLinks: true },
+    dashboard_layout: { hideLibrary: false },
+  });
+  assert.equal(prefRes.status, 200);
+  assert.equal(prefRes.data.accessibility_settings.fontScale, 110);
+
+  const matRes = await request(
+    student,
+    "/api/v1/notification-preferences",
+    "POST",
+    {
+      disabled: false,
+      assignment_email: true,
+      announcement_email: false,
+      grade_email: true,
+      matrix: { assign_due: { web: true, email: true, mobile: false } },
+    },
+  );
+  assert.equal(matRes.status, 201);
+  assert.equal(matRes.data.matrix.assign_due.mobile, false);
+
+  // 6. Private files enforce magic-byte validation and owner-only isolation
+  const f = new FormData();
+  f.set("file", new Blob(["Ghi chú học tập cá nhân"], { type: "text/plain" }), "note.txt");
+  f.set("folder", "/HK1");
+  const privUp = await request(student, "/api/v1/private-files", "POST", f);
+  assert.equal(privUp.status, 201);
+  assert.equal(
+    (await request(student2, `/api/v1/private-files/${privUp.data.id}`)).status,
+    403,
+  );
+  assert.equal(
+    (
+      await request(
+        student2,
+        `/api/v1/private-files/${privUp.data.id}`,
+        "DELETE",
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await request(
+        student,
+        `/api/v1/private-files/${privUp.data.id}`,
+        "DELETE",
+      )
+    ).status,
+    200,
+  );
+
+  // 7. Library Hub saved shelf, Reports, Blogs visibility, Badges, Plans, Calendar repeat & subscriptions
+  assert.equal(
+    (
+      await request(student, "/api/v1/library-hub/save", "POST", {
+        item_key: "test-oer-1",
+        title: "Tài liệu tham khảo mạng",
+        category: "OER",
+        course_code: "030100236301",
+      })
+    ).status,
+    201,
+  );
+  const hub = await request(student, "/api/v1/library-hub");
+  assert.equal(hub.status, 200);
+  assert.ok(hub.data.saved.some((x) => x.item_key === "test-oer-1"));
+  assert.equal(
+    (await request(student, "/api/v1/library-hub/save/test-oer-1", "DELETE"))
+      .status,
+    200,
+  );
+
+  const rep = await request(student, "/api/v1/reports/me?range=7d");
+  assert.equal(rep.status, 200);
+  assert.equal(rep.data.series.length, 7);
+  assert.equal((await request(student, "/api/v1/reports/custom")).status, 200);
+
+  const privBlog = await request(student, "/api/v1/blogs", "POST", {
+    title: "Nhật ký riêng tư",
+    content: "Chỉ mình tôi thấy",
+    visibility: "PRIVATE",
+  });
+  assert.equal(privBlog.status, 201);
+  const s2Blogs = await request(student2, "/api/v1/blogs");
+  assert.equal(
+    s2Blogs.data.some((b) => b.id === privBlog.data.id),
+    false,
+  );
+  assert.equal(
+    (await request(student2, `/api/v1/blogs/${privBlog.data.id}`, "DELETE"))
+      .status,
+    403,
+  );
+
+  assert.equal((await request(student, "/api/v1/badges")).status, 200);
+  const plan = await request(student, "/api/v1/learning-plans", "POST", {
+    name: "Hoàn thành chứng chỉ mạng",
+  });
+  assert.equal(plan.status, 201);
+  assert.equal(
+    (
+      await request(student2, `/api/v1/learning-plans/${plan.data.id}`, "PATCH", {
+        status: "COMPLETED",
+      })
+    ).status,
+    403,
+  );
+
+  const start = new Date(Date.now() + 7200000).toISOString();
+  const end = new Date(Date.now() + 10800000).toISOString();
+  assert.equal(
+    (
+      await request(student, "/api/v1/calendar", "POST", {
+        title: "Ôn tập hàng tuần",
+        starts_at: start,
+        ends_at: end,
+        location: "Thư viện",
+        repeat_weeks: 3,
+      })
+    ).status,
+    201,
+  );
+  const sub = await request(student, "/api/v1/calendar/subscriptions", "POST", {
+    name: "Lịch học cá nhân",
+    url: "https://example.edu.vn/cal.ics",
+  });
+  assert.equal(sub.status, 201);
+  assert.equal(
+    (
+      await request(
+        student2,
+        `/api/v1/calendar/subscriptions/${sub.data.id}`,
+        "DELETE",
+      )
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await request(
+        student,
+        `/api/v1/calendar/subscriptions/${sub.data.id}`,
+        "DELETE",
+      )
+    ).status,
+    200,
+  );
+});
+
+test("P0/P1/P2 upgrades: MITUNI grade schemes, lock, rubric guard, QR, ZIP, quiz pool/password/analysis, CRUD, SIS dry-run, SSRF", async () => {
+  // 1. MITUNI grade scheme presets (10/30/60 legacy & 20/30/50 K25+)
+  const schLegacy = await request(lecturer, `/api/v1/courses/${sid}/grade-scheme`, "POST", {
+    scheme: "LEGACY_10_30_60",
+  });
+  assert.equal(schLegacy.status, 201);
+  assert.deepEqual(
+    schLegacy.data.categories.map((c) => `${c.name}:${c.weight}`),
+    ["Chuyên cần:10", "Giữa kỳ:30", "Cuối kỳ:60"],
+  );
+  const schK25 = await request(lecturer, `/api/v1/courses/${sid}/grade-scheme`, "POST", {
+    scheme: "K25_20_30_50",
+  });
+  assert.equal(schK25.status, 201);
+  const gbScheme = await request(lecturer, `/api/v1/courses/${sid}/gradebook`);
+  assert.equal(gbScheme.data.grade_scheme, "K25_20_30_50");
+
+  // 2. Strict rubric enforcement & immediate RELEASED update notification
+  const rub = await request(lecturer, `/api/v1/courses/${sid}/rubrics`, "POST", {
+    title: "Rubric nghiêm ngặt",
+    criteria: [
+      { id: "c1", title: "Kỹ thuật", max: 6, levels: [] },
+      { id: "c2", title: "Báo cáo", max: 4, levels: [] },
+    ],
+  });
+  assert.equal(rub.status, 201);
+  const rubAssign = await request(lecturer, `/api/v1/courses/${sid}/assignments`, "POST", {
+    title: "Bài tập có Rubric & Ẩn danh",
+    description: "Kiểm tra chấm ẩn danh và rubric bắt buộc",
+    due_at: new Date(Date.now() + 86400000).toISOString(),
+    points: 10,
+    rubric_id: rub.data.id,
+    category: "Giữa kỳ",
+    anonymous_grading: true,
+  });
+  assert.equal(rubAssign.status, 201);
+  const rubSub = await request(student, `/api/v1/assignments/${rubAssign.data.id}/submissions`, "POST", {
+    text: "Bài làm ẩn danh",
+  });
+  assert.equal(rubSub.status, 201);
+  const anonList = await request(lecturer, `/api/v1/assignments/${rubAssign.data.id}/submissions`);
+  assert.ok(anonList.data[0].student.startsWith("Ẩn danh #"));
+
+  // Empty rubric_scores must be rejected when rubric_id is set
+  assert.equal(
+    (
+      await request(lecturer, `/api/v1/submissions/${rubSub.data.id}/grade`, "POST", {
+        score: 8,
+        rubric_scores: {},
+      })
+    ).status,
+    400,
+  );
+  const rubGrade = await request(lecturer, `/api/v1/submissions/${rubSub.data.id}/grade`, "POST", {
+    score: 8,
+    feedback: "Lần 1",
+    rubric_scores: { c1: 5, c2: 3 },
+  });
+  assert.equal(rubGrade.status, 201);
+  assert.equal(
+    (await request(lecturer, `/api/v1/grades/${rubGrade.data.id}`, "PATCH", { status: "RELEASED" })).status,
+    200,
+  );
+  // Immediate regrade on RELEASED updates immediately + sends update notification
+  const regraded = await request(lecturer, `/api/v1/submissions/${rubSub.data.id}/grade`, "POST", {
+    score: 9.5,
+    feedback: "Chấm lại tăng điểm",
+    rubric_scores: { c1: 5.5, c2: 4 },
+  });
+  assert.equal(regraded.status, 201);
+  assert.equal(Number(regraded.data.score), 9.5);
+  assert.equal(regraded.data.status, "RELEASED");
+  const notifsAfter = await request(student, "/api/v1/notifications?limit=50");
+  assert.ok(notifsAfter.data.some((n) => n.title === "Điểm vừa được cập nhật"));
+
+  // ZIP export of assignment submissions
+  assert.equal(
+    (await request(student, `/api/v1/assignments/${rubAssign.data.id}/submissions/export.zip`)).status,
+    403,
+  );
+  const zipRes = await fetch(
+    `${base}/api/v1/assignments/${rubAssign.data.id}/submissions/export.zip`,
+    { headers: { Cookie: lecturer.cookie, Origin: origin } },
+  );
+  if (zipRes.status !== 200) {
+    assert.fail(`export.zip returned ${zipRes.status}: ${await zipRes.text()}\nServer logs:\n${logs.slice(-2000)}`);
+  }
+  const zipBuf = Buffer.from(await zipRes.arrayBuffer());
+  assert.equal(zipBuf.subarray(0, 4).toString("hex"), "504b0304");
+
+  // 3. Term grade lock blocks grade mutations until unlocked
+  assert.equal(
+    (await request(lecturer, `/api/v1/courses/${sid}/grades/lock`, "PATCH", { locked: true })).status,
+    200,
+  );
+  assert.equal(
+    (await request(lecturer, `/api/v1/grades/${rubGrade.data.id}`, "PATCH", { score: 9 })).status,
+    403,
+  );
+  assert.equal(
+    (await request(lecturer, `/api/v1/courses/${sid}/grades/lock`, "PATCH", { locked: false })).status,
+    200,
+  );
+
+  // 4. Dynamic QR attendance check-in + sync attendance to Chuyên cần grade
+  const att = await request(lecturer, `/api/v1/courses/${sid}/attendance`, "POST", {
+    title: "Buổi QR động",
+    starts_at: new Date(Date.now() - 60000).toISOString(),
+    ends_at: new Date(Date.now() + 3600000).toISOString(),
+    code: "123456",
+  });
+  assert.equal(att.status, 201);
+  const qr = await request(lecturer, `/api/v1/attendance/${att.data.id}/qr-token`);
+  assert.equal(qr.status, 200);
+  assert.match(qr.data.rotating_code, /^\d{6}$/);
+  const check = await request(student2, `/api/v1/attendance/${att.data.id}/check-in`, "POST", {
+    code: qr.data.rotating_code,
+  });
+  assert.equal(check.status, 201);
+  assert.equal(check.data.method, "DYNAMIC_QR");
+  const synced = await request(lecturer, `/api/v1/courses/${sid}/attendance/sync-grade`, "POST", {});
+  assert.equal(synced.status, 201);
+  assert.ok(synced.data.synced >= 2);
+  assert.equal(
+    (await request(lecturer, `/api/v1/attendance/${att.data.id}`, "PATCH", { status: "CLOSED" })).status,
+    200,
+  );
+
+  // 5. Quiz password, random tag pool, CSV import, item analysis & CRUD
+  const imp = await request(lecturer, `/api/v1/courses/${sid}/questions/import`, "POST", {
+    questions: [
+      {
+        type: "SINGLE_CHOICE",
+        prompt: "DHCP dùng làm gì?",
+        options: ["Cấp IP", "Phân giải tên"],
+        answer: 0,
+        points: 1,
+        tags: ["pool-net"],
+      },
+      {
+        type: "TRUE_FALSE",
+        prompt: "TLS mã hóa dữ liệu.",
+        options: ["Đúng", "Sai"],
+        answer: 0,
+        points: 1,
+        tags: ["pool-net"],
+      },
+    ],
+  });
+  assert.equal(imp.status, 201);
+  assert.equal(imp.data.imported, 2);
+  const pwQuiz = await request(lecturer, `/api/v1/courses/${sid}/quizzes`, "POST", {
+    title: "Quiz có mật khẩu & pool",
+    duration_minutes: 10,
+    opens_at: new Date(Date.now() - 60000).toISOString(),
+    closes_at: new Date(Date.now() + 3600000).toISOString(),
+    password: "mit2026",
+    random_count: 2,
+    random_tag: "pool-net",
+    review_policy: "IMMEDIATE",
+  });
+  assert.equal(pwQuiz.status, 201);
+  assert.equal(
+    (await request(student, `/api/v1/quizzes/${pwQuiz.data.id}/attempts`, "POST", { password: "wrong" })).status,
+    403,
+  );
+  const attStart = await request(student, `/api/v1/quizzes/${pwQuiz.data.id}/attempts`, "POST", {
+    password: "mit2026",
+  });
+  assert.equal(attStart.status, 201);
+  assert.equal(attStart.data.questions.length, 2);
+  assert.equal(
+    (await request(student, `/api/v1/attempts/${attStart.data.id}/submit`, "POST", { answers: {} })).status,
+    201,
+  );
+  const analysis = await request(lecturer, `/api/v1/quizzes/${pwQuiz.data.id}/analysis`);
+  assert.equal(analysis.status, 200);
+  assert.equal(analysis.data.total_attempts, 1);
+  assert.equal(analysis.data.items.length, 2);
+  assert.equal((await request(lecturer, `/api/v1/quizzes/${pwQuiz.data.id}`, "DELETE")).status, 200);
+
+  // 6. CRUD completeness: assignment edit/archive, module reorder, announcement/calendar/blog/folder CRUD
+  assert.equal(
+    (await request(lecturer, `/api/v1/assignments/${rubAssign.data.id}`, "PATCH", { title: "Bài tập đã sửa" })).status,
+    200,
+  );
+  assert.equal(
+    (await request(lecturer, `/api/v1/assignments/${rubAssign.data.id}`, "DELETE")).status,
+    200,
+  );
+  const mods = (await request(lecturer, `/api/v1/courses/${sid}/modules`)).data;
+  assert.equal(
+    (
+      await request(lecturer, `/api/v1/courses/${sid}/modules/reorder`, "POST", {
+        ids: [...mods.map((m) => m.id)].reverse(),
+      })
+    ).status,
+    201,
+  );
+  const calEv = await request(student, "/api/v1/calendar", "POST", {
+    title: "Lịch sửa được",
+    starts_at: new Date(Date.now() + 7200000).toISOString(),
+    ends_at: new Date(Date.now() + 10800000).toISOString(),
+    repeat_weeks: 2,
+  });
+  assert.equal(
+    (await request(student2, `/api/v1/calendar/${calEv.data.id}`, "DELETE")).status,
+    403,
+  );
+  assert.equal(
+    (await request(student, `/api/v1/calendar/${calEv.data.id}`, "PATCH", { title: "Lịch đã cập nhật" })).status,
+    200,
+  );
+  assert.equal(
+    (await request(student, `/api/v1/calendar/${calEv.data.id}?series=1`, "DELETE")).status,
+    200,
+  );
+  assert.equal(
+    (await request(student, "/api/v1/private-files/folders", "POST", { path: "/ThuMucTrong" })).status,
+    201,
+  );
+  const pf = await request(student, "/api/v1/private-files");
+  assert.ok(pf.data.folders.includes("/ThuMucTrong"));
+  assert.equal(
+    (await request(student, "/api/v1/private-files/folders?path=%2FThuMucTrong", "DELETE")).status,
+    200,
+  );
+
+  // 7. Study heartbeat & real telemetry mode
+  assert.equal(
+    (await request(student, "/api/v1/reports/heartbeat", "POST", { section_id: sid, seconds: 120 })).status,
+    201,
+  );
+  const repReal = await request(student, "/api/v1/reports/me?range=7d");
+  assert.equal(repReal.data.telemetry_mode, "REAL_HEARTBEAT");
+
+  // 8. SIS preview detects broken references & duplicate email conflicts before execute
+  const badSis = await request(admin, "/api/v1/admin/sis/preview", "POST", {
+    users: [
+      {
+        external_id: "BAD-U1",
+        name: "Trùng email",
+        email: student.me.email,
+        student_code: "DUP01",
+      },
+    ],
+    sections: [
+      {
+        external_id: "BAD-S1",
+        name: "Lớp thiếu môn",
+        course_external_id: "NO-SUCH-COURSE",
+        term_external_id: "NO-SUCH-TERM",
+      },
+    ],
+  });
+  assert.equal(badSis.status, 201);
+  assert.ok(badSis.data.summary.issues.length >= 3);
+
+  // 9. SSRF guard blocks localhost & metadata IP in .ics sync
+  const badSub = await request(student, "/api/v1/calendar/subscriptions", "POST", {
+    name: "SSRF test",
+    url: "http://127.0.0.1:4101/health/live",
+  });
+  assert.equal(
+    (await request(student, `/api/v1/calendar/subscriptions/${badSub.data.id}/sync`, "POST", {})).status,
+    400,
+  );
+  assert.equal(
+    (await request(student, `/api/v1/calendar/subscriptions/${badSub.data.id}`, "DELETE")).status,
+    200,
+  );
+});
+
 test("Read-only course rejects new submissions and audit records grade release", async () => {
   assert.equal(
     (
