@@ -1,0 +1,1941 @@
+/* Self-hosted Roboto Slab variable font (Vietnamese + Latin-ext + Latin) */
+@font-face {
+  font-family: "Roboto Slab";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/roboto-slab-vietnamese.woff2") format("woff2");
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+@font-face {
+  font-family: "Roboto Slab";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/roboto-slab-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Roboto Slab";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/roboto-slab-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Edwiser RemUI (edw-m501) × MIT University Design System */
+:root {
+  --brand: #7a1315;
+  --brand-strong: #5a0c0e;
+  --brand-soft: #f8ecec;
+  --gold: #d89b1c;
+  --gold-strong: #b8800e;
+  --gold-soft: #fdf4dc;
+  --cream: #faf6f3;
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --surface-alt: #f4f6f9;
+  --text: #2b3240;
+  --heading: #5f1012;
+  --muted: #647082;
+  --border: #e5e8ee;
+  --shadow: 0 6px 24px rgba(32, 24, 24, 0.055);
+  --shadow-lg: 0 14px 36px rgba(24, 18, 18, 0.12);
+  --radius: 14px;
+  --header: 80px;
+  --font-heading: "Roboto Slab", Georgia, serif;
+  --a11y-scale: 1;
+}
+
+html[data-theme="dark"] {
+  --brand: #e69d95;
+  --brand-strong: #f2b7b0;
+  --brand-soft: #3a2324;
+  --gold: #e5ba5c;
+  --gold-strong: #f0ca75;
+  --gold-soft: #382f1e;
+  --cream: #1f1b1b;
+  --bg: #111419;
+  --surface: #1a1e25;
+  --surface-alt: #232832;
+  --text: #edf0f5;
+  --heading: #f2b7b0;
+  --muted: #9da6b5;
+  --border: #2e3440;
+  --shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+html {
+  font-size: calc(16px * var(--a11y-scale));
+}
+
+html.a11y-grayscale {
+  filter: grayscale(1);
+}
+
+html.a11y-high-contrast {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --text: #000000;
+  --heading: #4a0000;
+  --muted: #222222;
+  --border: #000000;
+}
+
+html[data-theme="dark"].a11y-high-contrast {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --text: #ffffff;
+  --heading: #ffd666;
+  --muted: #e2e2e2;
+  --border: #ffffff;
+}
+
+html.a11y-highlight-links a {
+  text-decoration: underline !important;
+  text-decoration-thickness: 2px !important;
+  text-underline-offset: 3px !important;
+}
+
+html.a11y-readable-font,
+html.a11y-readable-font h1,
+html.a11y-readable-font h2,
+html.a11y-readable-font h3,
+html.a11y-readable-font .remui-serif {
+  font-family: var(--font-ui) !important;
+  letter-spacing: 0 !important;
+}
+
+/* RemUI Serif Headings inside authenticated app & login (keep landing page untouched) */
+.remui-shell h1,
+.remui-shell h2,
+.remui-shell h3,
+.remui-login h1,
+.remui-login h2,
+.remui-serif {
+  font-family: var(--font-heading) !important;
+  letter-spacing: -0.015em;
+}
+
+/* =========================================================
+   1. SPLIT-SCREEN LOGIN (loginleft — hoctapso.mit.vn)
+   ========================================================= */
+.remui-login {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(360px, 430px) minmax(0, 1fr);
+  background: #241416 url("/assets/campus-banner.jpg") center / cover no-repeat fixed;
+  position: relative;
+}
+
+.remui-login::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, rgba(20, 10, 12, 0.14), rgba(16, 10, 12, 0.22));
+  pointer-events: none;
+  z-index: 1;
+}
+
+.remui-login-left {
+  background: rgba(255, 249, 248, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
+  color: var(--heading);
+  padding: 32px 36px 24px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow-y: auto;
+  box-shadow: 6px 0 30px rgba(24, 10, 12, 0.18);
+  position: relative;
+  z-index: 2;
+}
+
+html[data-theme="dark"] .remui-login-left {
+  background: rgba(22, 26, 33, 0.8);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+.remui-login-logo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.remui-login-logo img {
+  height: 48px;
+  width: auto;
+}
+
+.remui-login-center {
+  margin: auto 0;
+  padding: 12px 0 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.remui-login-welcome {
+  font-size: 24px;
+  line-height: 1.38;
+  font-weight: 700;
+  color: var(--heading);
+  margin: 0 0 24px;
+  max-width: 348px;
+}
+
+.remui-login-divider {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0 18px;
+  color: var(--heading);
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.remui-login-divider::before,
+.remui-login-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(122, 19, 21, 0.16);
+}
+
+.remui-o365-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 348px;
+  min-height: 112px;
+  background: transparent;
+  border: 0;
+  border-radius: 14px;
+  transition: transform 0.2s ease, filter 0.2s ease;
+  padding: 4px;
+}
+
+.remui-o365-btn:hover {
+  transform: translateY(-3px);
+  filter: drop-shadow(0 8px 18px rgba(216, 37, 22, 0.22));
+}
+
+.remui-o365-btn img {
+  width: 100%;
+  max-width: 310px;
+  height: auto;
+}
+
+.remui-login-caption {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 2px 0 14px;
+}
+
+.remui-demo-box {
+  width: 100%;
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(122, 19, 21, 0.14);
+  text-align: left;
+}
+
+html[data-theme="dark"] .remui-demo-box {
+  background: rgba(28, 33, 42, 0.78);
+  border-color: var(--border);
+}
+
+.remui-demo-box strong {
+  display: block;
+  font-size: 13px;
+  color: var(--heading);
+  margin-bottom: 4px;
+}
+
+.remui-demo-box p {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+
+.remui-demo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.remui-demo-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--cream);
+  color: var(--heading);
+  font-size: 12px;
+  font-weight: 600;
+  transition: background 0.15s, border-color 0.15s, transform 0.15s;
+}
+
+.remui-demo-grid button:hover:not(:disabled) {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  transform: translateY(-1px);
+}
+
+.remui-login-utility {
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid rgba(122, 19, 21, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.remui-login-lang {
+  width: auto !important;
+  min-height: 36px !important;
+  padding: 6px 10px !important;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--heading);
+  background: transparent;
+  border-color: rgba(122, 19, 21, 0.22);
+}
+
+.remui-login-cookie-btn {
+  border: 0;
+  background: transparent;
+  color: var(--heading);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 4px 0;
+}
+
+.remui-login-cookie-btn:hover {
+  text-decoration: underline;
+}
+
+.remui-login-right {
+  position: relative;
+  background: transparent;
+  min-height: 100dvh;
+  z-index: 2;
+}
+
+/* =========================================================
+   2. REMUI GLOBAL SHELL (Top Navbar 80px, Popovers, Drawers, FAB, Footer)
+   ========================================================= */
+.remui-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.remui-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--header);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 2px 12px rgba(32, 24, 24, 0.045);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  gap: 16px;
+}
+
+.remui-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.remui-brand {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 16px;
+  flex-shrink: 0;
+}
+
+.remui-brand img {
+  height: 44px;
+  width: auto;
+}
+
+.remui-primary-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: var(--header);
+}
+
+.remui-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--heading);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  white-space: nowrap;
+  height: 100%;
+  transition: color 0.15s, background 0.15s;
+}
+
+.remui-nav-link:hover {
+  color: var(--brand-strong);
+  background: rgba(122, 19, 21, 0.04);
+}
+
+.remui-nav-link.active::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 0;
+  height: 3px;
+  background: var(--brand);
+  border-radius: 3px 3px 0 0;
+}
+
+.remui-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.remui-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.remui-vsep {
+  width: 1px;
+  height: 28px;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+.remui-nav-pill-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--heading);
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 8px;
+}
+
+.remui-nav-pill-btn:hover {
+  background: var(--surface-alt);
+}
+
+.remui-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  background: transparent;
+  color: var(--heading);
+  border-radius: 8px;
+  padding: 0;
+}
+
+.remui-icon-btn:hover {
+  background: var(--surface-alt);
+}
+
+.remui-icon-btn.dark-sq {
+  background: var(--surface-alt);
+  color: var(--muted);
+}
+
+.remui-badge-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.remui-avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  padding: 3px 6px;
+  border-radius: 999px;
+  color: var(--heading);
+}
+
+.remui-avatar-btn:hover {
+  background: var(--surface-alt);
+}
+
+.remui-avatar-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #f5e7be;
+  color: #5f1012;
+  border: 1px solid #e6d39d;
+  font-weight: 700;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.remui-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.remui-switch input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 40px !important;
+  height: 22px !important;
+  min-height: 0 !important;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  position: relative;
+  transition: background 0.18s;
+  cursor: pointer;
+}
+
+.remui-switch input::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.18s;
+}
+
+.remui-switch input:checked {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+.remui-switch input:checked::after {
+  transform: translateX(18px);
+}
+
+/* Dropdowns & Popovers */
+.remui-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.remui-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 240px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 8px;
+  z-index: 90;
+}
+
+.remui-dropdown.left {
+  left: 0;
+  right: auto;
+}
+
+.remui-dropdown.wide {
+  min-width: 340px;
+  max-width: min(92vw, 380px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.remui-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  border-radius: 8px;
+}
+
+.remui-menu-item:hover {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.remui-menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 6px 4px;
+}
+
+.remui-popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.remui-popover-head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--heading);
+}
+
+.remui-popover-body {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.remui-popover-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s;
+}
+
+.remui-popover-row:hover {
+  background: var(--surface-alt);
+}
+
+.remui-popover-row.unread {
+  background: color-mix(in srgb, var(--brand-soft) 45%, var(--surface));
+}
+
+.remui-popover-foot {
+  display: block;
+  text-align: center;
+  padding: 11px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--brand);
+  border-top: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+/* Main Content Area (No Left Sidebar!) */
+.remui-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: calc(var(--header) + 32px) 54px 48px;
+}
+
+.remui-main.narrow {
+  max-width: 960px;
+}
+
+/* Slide-out Drawers (Messages, Block Drawer, Course Index) */
+.remui-drawer {
+  position: fixed;
+  top: var(--header);
+  bottom: 0;
+  width: min(372px, 92vw);
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: -8px 0 30px rgba(24, 18, 18, 0.12);
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.remui-drawer.right {
+  right: 0;
+}
+
+.remui-drawer.left {
+  left: 0;
+  border-left: 0;
+  border-right: 1px solid var(--border);
+  box-shadow: 8px 0 30px rgba(24, 18, 18, 0.12);
+}
+
+.remui-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.remui-drawer-head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--heading);
+}
+
+.remui-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+}
+
+.remui-drawer-tab {
+  position: fixed;
+  top: 158px;
+  z-index: 55;
+  width: 42px;
+  height: 44px;
+  background: var(--brand);
+  color: #fff;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(122, 19, 21, 0.28);
+  padding: 0;
+}
+
+.remui-drawer-tab:hover {
+  background: var(--brand-strong);
+  border: 0;
+}
+
+.remui-drawer-tab.right {
+  right: 0;
+  border-radius: 999px 0 0 999px;
+}
+
+.remui-drawer-tab.left {
+  left: 0;
+  border-radius: 0 999px 999px 0;
+}
+
+/* Message Drawer Accordion Badges */
+.remui-msg-acc {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+
+.remui-msg-acc summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 11px 14px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  background: var(--surface-alt);
+  list-style: none;
+}
+
+.remui-gold-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Floating FAB Cluster (Bottom-Right) */
+.remui-fab-cluster {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.remui-fab {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 0;
+  background: #2f3640;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(18, 22, 28, 0.28);
+  padding: 0;
+  transition: transform 0.16s, background 0.16s;
+}
+
+.remui-fab:hover {
+  transform: translateY(-2px);
+  background: #1f242b;
+  border: 0;
+}
+
+.remui-fab.maroon {
+  background: var(--brand);
+}
+
+.remui-fab.maroon:hover {
+  background: var(--brand-strong);
+}
+
+.remui-fab.light {
+  background: var(--surface);
+  color: var(--heading);
+  border: 1px solid var(--border);
+}
+
+.remui-help-popover {
+  width: min(300px, 88vw);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 14px 16px;
+  font-size: 13px;
+}
+
+.remui-help-popover h4 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--heading);
+}
+
+.remui-help-popover a,
+.remui-help-popover button.link-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  color: var(--brand);
+  font-weight: 500;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+}
+
+/* Footer Design 2 */
+.remui-footer {
+  margin-top: auto;
+  background: #231416;
+  color: #e8dedf;
+  padding: 44px 28px 22px;
+}
+
+.remui-footer-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.1fr 1.3fr 1fr 1.2fr;
+  gap: 28px;
+}
+
+.remui-footer-logo {
+  background: #fff;
+  padding: 10px 14px;
+  border-radius: 10px;
+  display: inline-block;
+  margin-bottom: 14px;
+}
+
+.remui-footer-logo img {
+  height: 40px;
+  width: auto;
+  display: block;
+}
+
+.remui-footer h6 {
+  margin: 0 0 14px;
+  font-family: var(--font-heading);
+  font-size: 16px;
+  color: #f3c868;
+}
+
+.remui-footer p,
+.remui-footer li {
+  font-size: 13px;
+  line-height: 1.75;
+  color: #dfd2d3;
+  margin: 0 0 6px;
+}
+
+.remui-footer ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.remui-footer a:hover {
+  color: #f3c868;
+  text-decoration: underline;
+}
+
+.remui-newsletter {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.remui-newsletter input {
+  min-height: 38px;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 13px;
+}
+
+.remui-footer-bottom {
+  max-width: 1180px;
+  margin: 28px auto 0;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #c5b4b6;
+}
+
+.remui-footer-logout {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.remui-footer-logout:hover {
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+/* =========================================================
+   3. DASHBOARD BLOCKS (KPI 2×2, MIT Library Hub, Timeline, Calendar)
+   ========================================================= */
+.remui-welcome-heading {
+  font-size: clamp(24px, 3vw, 30px);
+  color: var(--heading);
+  margin: 0 0 22px;
+  font-weight: 700;
+}
+
+.remui-kpi-card {
+  background: var(--surface);
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  padding: 28px 34px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px 40px;
+  margin-bottom: 34px;
+}
+
+.remui-kpi-item {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.remui-kpi-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  color: var(--gold);
+  background: color-mix(in srgb, var(--gold-soft) 70%, transparent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.remui-kpi-item strong {
+  display: block;
+  font-size: 28px;
+  line-height: 1.1;
+  color: var(--heading);
+  font-weight: 800;
+}
+
+.remui-kpi-item > div > span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.remui-block-title {
+  font-size: 20px;
+  color: var(--heading);
+  margin: 0 0 14px;
+  font-weight: 700;
+}
+
+/* MIT Library Hub Block (exact visual language from final_step_38.png) */
+.mit-library-hub {
+  background: var(--cream);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--brand);
+  border-radius: 14px;
+  padding: 24px;
+  box-shadow: var(--shadow);
+  margin-bottom: 32px;
+}
+
+.mit-lib-header {
+  border-left: 4px solid var(--gold);
+  padding-left: 14px;
+  margin-bottom: 18px;
+}
+
+.mit-lib-header h3 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  color: var(--heading);
+}
+
+.mit-lib-header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.mit-lib-quicklinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mit-lib-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--heading);
+  font-size: 13px;
+  font-weight: 700;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.mit-lib-pill:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.mit-lib-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.mit-lib-mini {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mit-lib-mini-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mit-lib-mini-head strong {
+  font-size: 14px;
+  color: var(--heading);
+}
+
+.mit-lib-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mit-lib-tabs button {
+  padding: 4px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 6px;
+  background: var(--surface-alt);
+  border: 1px solid transparent;
+  color: var(--muted);
+}
+
+.mit-lib-tabs button.active {
+  background: var(--brand-soft);
+  color: var(--brand);
+  border-color: color-mix(in srgb, var(--brand) 30%, transparent);
+}
+
+.mit-lib-course-tabs {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  margin-bottom: 14px;
+}
+
+.mit-lib-course-tab {
+  flex: 0 0 auto;
+  min-width: 220px;
+  max-width: 270px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mit-lib-course-tab.active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.mit-lib-course-tab strong {
+  font-size: 13px;
+  color: var(--heading);
+}
+
+.mit-lib-oer-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mit-lib-oer-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mit-lib-oer-card h4 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--heading);
+}
+
+.mit-lib-oer-card p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* =========================================================
+   4. MY COURSES & CATALOG (Card / List / Summary)
+   ========================================================= */
+.remui-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.remui-course-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.remui-course-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.remui-course-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.18s, box-shadow 0.18s;
+  position: relative;
+}
+
+.remui-course-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+}
+
+.remui-course-card.list-row {
+  flex-direction: row;
+  align-items: center;
+}
+
+.remui-course-card.list-row .remui-card-thumb {
+  width: 220px;
+  height: 150px;
+  flex-shrink: 0;
+}
+
+.remui-card-thumb {
+  height: 152px;
+  position: relative;
+  background-size: cover;
+  background-position: center;
+  background-color: #3d1d22;
+}
+
+.remui-card-thumb.geo-0 {
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(216, 155, 28, 0.35), transparent 55%),
+    linear-gradient(135deg, #5d1216 0%, #8f2428 55%, #3d0f13 100%);
+}
+
+.remui-card-thumb.geo-1 {
+  background-image:
+    radial-gradient(circle at 80% 30%, rgba(216, 155, 28, 0.4), transparent 50%),
+    linear-gradient(135deg, #273c4d 0%, #46657c 55%, #1d2c38 100%);
+}
+
+.remui-card-thumb.geo-2 {
+  background-image:
+    radial-gradient(circle at 30% 70%, rgba(216, 155, 28, 0.35), transparent 55%),
+    linear-gradient(135deg, #294c40 0%, #3d725e 55%, #1a332b 100%);
+}
+
+.remui-card-term-pill {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  background: var(--gold);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.remui-card-level-pill {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1f7a53;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 6px;
+}
+
+.remui-card-menu-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--heading);
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.remui-card-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.remui-card-body h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--heading);
+  line-height: 1.4;
+}
+
+.remui-card-footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+/* =========================================================
+   5. COURSE PAGE (format-remuiformat — exact final_step_75.png)
+   ========================================================= */
+.remui-course-hero {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  min-height: 255px;
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background-color: #101929;
+  background-size: cover;
+  background-position: center;
+  color: #fff;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-lg);
+}
+
+.remui-course-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 13, 24, 0.45) 0%, rgba(8, 13, 24, 0.88) 100%);
+}
+
+.remui-course-hero-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.remui-course-hero-left {
+  flex: 1 1 360px;
+}
+
+.remui-hero-term-badge {
+  display: inline-block;
+  background: #e9f7ef;
+  color: #1b6f4e;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+}
+
+.remui-course-hero h1 {
+  color: #fff;
+  font-size: clamp(22px, 3vw, 28px);
+  margin: 0 0 14px;
+  font-weight: 700;
+}
+
+.remui-hero-lecturer {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.remui-hero-lecturer-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #fff;
+  color: #1a2433;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remui-course-hero-right {
+  flex: 0 1 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.remui-hero-progress {
+  width: 100%;
+}
+
+.remui-hero-progress-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.3);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.remui-hero-progress-bar > span {
+  display: block;
+  height: 100%;
+  background: #ffffff;
+  border-radius: 999px;
+  min-width: 4%;
+}
+
+.remui-hero-progress small {
+  color: #f0f4f8;
+  font-size: 12px;
+}
+
+.remui-resume-btn {
+  background: #8f1114;
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.remui-resume-btn:hover {
+  background: #6c0c0f;
+}
+
+/* RemUI Underline Secondary Tabs */
+.remui-secondary-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
+}
+
+.remui-secondary-tabs a,
+.remui-secondary-tabs button {
+  position: relative;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--heading);
+  font-family: var(--font-heading);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: 0;
+}
+
+.remui-secondary-tabs a:hover,
+.remui-secondary-tabs button:hover {
+  color: var(--brand);
+  background: rgba(122, 19, 21, 0.04);
+}
+
+.remui-secondary-tabs a.active,
+.remui-secondary-tabs button.active {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.remui-secondary-tabs a.active::after,
+.remui-secondary-tabs button.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--brand);
+}
+
+/* Course Index Tree inside Left Drawer */
+.remui-index-module {
+  margin-bottom: 10px;
+}
+
+.remui-index-module > summary {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--heading);
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  background: var(--surface-alt);
+}
+
+.remui-index-items {
+  padding: 6px 0 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.remui-index-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.remui-index-item:hover,
+.remui-index-item.active {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+/* Course Section Cards & Activity Jumper */
+.remui-section-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.remui-section-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.remui-activity-jumper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 18px;
+  margin-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.remui-activity-jumper select {
+  width: auto;
+  min-width: 240px;
+  max-width: 100%;
+}
+
+/* A–Z Filter Bar (Participants) */
+.az-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 8px 0 14px;
+}
+
+.az-filter-bar button {
+  padding: 4px 8px;
+  min-width: 30px;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.az-filter-bar button.active {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+
+/* =========================================================
+   6. CALENDAR AMBER HEADERS (exact final_step_105.png) & EXTRA PAGES
+   ========================================================= */
+.remui-calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--gold);
+  border-radius: 8px 8px 0 0;
+  overflow: hidden;
+}
+
+.remui-calendar-weekdays strong {
+  text-align: center;
+  padding: 12px 6px;
+  color: #4a0e10;
+  font-family: var(--font-heading);
+  font-size: 14px;
+  border-right: 1px solid rgba(74, 14, 16, 0.14);
+}
+
+.remui-calendar-weekdays strong:last-child {
+  border-right: 0;
+}
+
+.remui-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.remui-cal-cell {
+  min-height: 92px;
+  padding: 8px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.remui-cal-cell.other {
+  background: var(--surface-alt);
+  opacity: 0.65;
+}
+
+.remui-cal-cell.today {
+  background: color-mix(in srgb, var(--gold-soft) 55%, var(--surface));
+}
+
+.remui-cal-day {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--heading);
+}
+
+.remui-cal-cell.today .remui-cal-day {
+  background: var(--brand);
+  color: #fff;
+}
+
+/* Amber-header tables (Report Builder & Grades) */
+.remui-amber-table thead th {
+  background: var(--gold);
+  color: #4a0e10;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  padding: 12px 14px;
+  text-align: left;
+}
+
+.remui-amber-table tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Star Rating Widget */
+.remui-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--gold);
+}
+
+/* Profile Hero Card */
+.remui-profile-hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--brand);
+  border-radius: 16px;
+  padding: 26px;
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.remui-profile-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(84px, 1fr));
+  gap: 12px;
+}
+
+.remui-profile-stat {
+  text-align: center;
+  padding: 12px 10px;
+  border-radius: 12px;
+  background: var(--cream);
+  border: 1px solid var(--border);
+}
+
+.remui-profile-stat strong {
+  display: block;
+  font-size: 20px;
+  color: var(--heading);
+}
+
+.remui-profile-stat small {
+  font-size: 11px;
+}
+
+/* Notification Matrix */
+.remui-matrix-table th,
+.remui-matrix-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.remui-matrix-cat td {
+  background: var(--cream);
+  font-family: var(--font-heading);
+  font-weight: 700;
+  color: var(--heading);
+}
+
+/* Simple SVG Bar Chart Container (Reports & Analytics) */
+.remui-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  height: 190px;
+  padding: 16px 8px 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.remui-chart-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.remui-chart-bar {
+  width: 100%;
+  max-width: 34px;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, var(--brand), #a82b2e);
+  min-height: 4px;
+  transition: height 0.25s ease;
+}
+
+/* Mobile Navigation Drawer */
+.remui-mobile-only {
+  display: none;
+}
+
+.remui-mobile-drawer {
+  position: fixed;
+  top: var(--header);
+  left: 0;
+  bottom: 0;
+  width: min(300px, 84vw);
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  z-index: 85;
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.remui-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 12, 12, 0.35);
+  z-index: 70;
+  border: 0;
+  padding: 0;
+  border-radius: 0;
+}
+
+/* =========================================================
+   7. RESPONSIVE BREAKPOINTS
+   ========================================================= */
+@media (max-width: 1024px) {
+  .remui-primary-nav {
+    display: none;
+  }
+  .remui-mobile-only {
+    display: inline-flex;
+  }
+  .remui-course-grid-3,
+  .mit-lib-cards,
+  .mit-lib-oer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .remui-footer-inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .remui-login {
+    grid-template-columns: 1fr;
+  }
+  .remui-login-right {
+    display: none;
+  }
+  .remui-topbar {
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .remui-brand {
+    margin-right: 4px;
+  }
+  .remui-brand img {
+    height: 26px;
+  }
+  .remui-recent-anchor,
+  .remui-vsep,
+  .remui-switch {
+    display: none !important;
+  }
+  .remui-topbar-right {
+    gap: 4px;
+  }
+  .remui-icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .remui-avatar-circle {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+  }
+  .remui-main {
+    padding: calc(var(--header) + 20px) 14px 86px;
+  }
+  .remui-kpi-card,
+  .remui-course-grid-3,
+  .remui-section-cards,
+  .mit-lib-cards,
+  .mit-lib-oer-grid,
+  .remui-footer-inner,
+  .remui-profile-stats {
+    grid-template-columns: 1fr;
+  }
+  .remui-course-card.list-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .remui-course-card.list-row .remui-card-thumb {
+    width: 100%;
+  }
+  .remui-cal-cell {
+    min-height: 62px;
+    padding: 4px;
+  }
+  .remui-fab-cluster {
+    bottom: 76px;
+    right: 14px;
+  }
+}

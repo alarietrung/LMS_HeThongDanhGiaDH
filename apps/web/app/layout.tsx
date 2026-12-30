@@ -8,6 +8,7 @@ import "@fontsource/be-vietnam-pro/800.css";
 import "@fontsource/be-vietnam-pro/400-italic.css";
 import "@fontsource/be-vietnam-pro/700-italic.css";
 import "./enhancements.css";
+import "./remui.css";
 export const metadata: Metadata = {
   title: "MITUNI · Học tập số",
   description: "Không gian học tập số MIT University",
@@ -17,12 +18,19 @@ export const metadata: Metadata = {
     title: "MITUNI LMS",
     statusBarStyle: "black-translucent",
   },
-  icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
+  icons: {
+    icon: [
+      { url: "/favicon.png", type: "image/png", sizes: "64x64" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+    ],
+    shortcut: "/favicon.png",
+    apple: "/icon-192.png",
+  },
 };
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#842d29",
+  themeColor: "#7a1315",
   viewportFit: "cover",
 };
 export default function RootLayout({

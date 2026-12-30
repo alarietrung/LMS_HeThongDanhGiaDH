@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 112" role="img" aria-label="Office 365">
+  <defs>
+    <linearGradient id="cloudRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ec3b24"/>
+      <stop offset="100%" stop-color="#d82516"/>
+    </linearGradient>
+    <filter id="softShadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#8b1b12" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <g filter="url(#softShadow)">
+    <path fill="url(#cloudRed)" d="M104 94h156c24 0 42-16 42-37 0-19-14-34-34-36-7-12-20-19-35-19-13 0-25 5-33 14-6-6-15-10-25-10-19 0-34 14-36 32-19 2-33 16-33 34 0 13 9 22 22 22z"/>
+  </g>
+  <!-- Office stylized cube icon -->
+  <g transform="translate(114,34)" fill="#ffffff">
+    <path d="M2 8.5L23.5 1l10.5 3.4v35.2L23.5 43 2 35.5l21.5 2.7V9.8L10 13.8v16.4L2 35.5z"/>
+  </g>
+  <text x="160" y="65" fill="#ffffff" font-family="Segoe UI, Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="-0.4">Office 365</text>
+</svg>
