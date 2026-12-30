@@ -40,12 +40,18 @@ export class CourseController {
       p = paging(req);
     const q = String(req.query.q || "");
     const rows = await this.db.q(
-      `SELECT s.id,s.name section,s.status,c.code,c.name,c.description,c.image,t.name term,t.academic_year,
+      `SELECT s.id,s.name section,s.status,c.code,c.name,c.description,c.image,t.name term,t.academic_year,t.starts_at,t.ends_at,
+    coalesce(f.name,'Khoa Công nghệ – Kỹ thuật') faculty_name,
+    coalesce(ucp.starred,false) starred,
+    coalesce(ucp.hidden,false) hidden,
+    ucp.last_accessed_at,
     (SELECT string_agg(u.name,', ') FROM enrollments e JOIN users u ON u.id=e.user_id WHERE e.section_id=s.id AND e.kind='LECTURER' AND e.active) lecturer,
     (SELECT count(*) FROM module_items mi JOIN modules m ON m.id=mi.module_id WHERE m.section_id=s.id AND mi.status='PUBLISHED' AND m.status='PUBLISHED' AND mi.deleted_at IS NULL AND m.deleted_at IS NULL) items,
     (SELECT count(*) FROM item_progress ip JOIN module_items mi ON mi.id=ip.item_id JOIN modules m ON m.id=mi.module_id WHERE m.section_id=s.id AND ip.user_id=$1 AND mi.deleted_at IS NULL AND m.deleted_at IS NULL AND mi.status='PUBLISHED' AND m.status='PUBLISHED') completed,
     (SELECT count(*) FROM assignments a WHERE a.section_id=s.id AND a.status='PUBLISHED' AND a.deleted_at IS NULL AND NOT EXISTS(SELECT 1 FROM submissions sub WHERE sub.assignment_id=a.id AND sub.user_id=$1)) pending
     FROM sections s JOIN course_offerings o ON o.id=s.offering_id JOIN courses c ON c.id=o.course_id JOIN terms t ON t.id=o.term_id
+    LEFT JOIN faculties f ON f.id=c.faculty_id
+    LEFT JOIN user_course_prefs ucp ON ucp.section_id=s.id AND ucp.user_id=$1
     WHERE c.institution_id=$2 AND ($3 OR EXISTS(SELECT 1 FROM enrollments e WHERE e.section_id=s.id AND e.user_id=$1 AND e.active)) AND (c.name ILIKE $4 OR c.code ILIKE $4) ORDER BY c.name LIMIT $5 OFFSET $6`,
       [
         u.id,
@@ -63,11 +69,91 @@ export class CourseController {
     @Param("sid") sid: string,
   ) {
     const section = await access(this.db, req, sid);
-    const members = await this.db.q(
-      "SELECT u.id,u.name,e.kind FROM enrollments e JOIN users u ON u.id=e.user_id WHERE e.section_id=$1 AND e.active ORDER BY e.kind,u.name LIMIT 100",
-      [sid],
+    const uid = user(req).id;
+    const [members, memberCount, stats, pref] = await Promise.all([
+      this.db.q(
+        `SELECT u.id,u.name,e.kind,
+          coalesce((SELECT jsonb_agg(sg.name) FROM group_members gm JOIN study_groups sg ON sg.id=gm.group_id WHERE gm.user_id=u.id AND sg.section_id=$1),'[]'::jsonb) groups
+         FROM enrollments e JOIN users u ON u.id=e.user_id WHERE e.section_id=$1 AND e.active ORDER BY e.kind,u.name LIMIT 200`,
+        [sid],
+      ),
+      this.db.one(
+        "SELECT count(*) AS total FROM enrollments WHERE section_id=$1 AND active",
+        [sid],
+      ),
+      this.db.one(
+        `SELECT
+          (SELECT count(*) FROM module_items mi JOIN modules m ON m.id=mi.module_id WHERE m.section_id=$1 AND mi.status='PUBLISHED' AND m.status='PUBLISHED' AND mi.deleted_at IS NULL AND m.deleted_at IS NULL) items,
+          (SELECT count(*) FROM item_progress ip JOIN module_items mi ON mi.id=ip.item_id JOIN modules m ON m.id=mi.module_id WHERE m.section_id=$1 AND ip.user_id=$2 AND mi.deleted_at IS NULL AND m.deleted_at IS NULL AND mi.status='PUBLISHED' AND m.status='PUBLISHED') completed`,
+        [sid, uid],
+      ),
+      this.db.one(
+        "SELECT starred,hidden,last_accessed_at FROM user_course_prefs WHERE user_id=$1 AND section_id=$2",
+        [uid, sid],
+      ),
+    ]);
+    return ok({
+      ...section,
+      items: Number(stats?.items || 0),
+      completed: Number(stats?.completed || 0),
+      starred: !!pref?.starred,
+      hidden: !!pref?.hidden,
+      last_accessed_at: pref?.last_accessed_at || null,
+      member_total: Number(memberCount?.total || members.length),
+      members,
+    });
+  }
+  @Get("courses/:sid/members") async members(
+    @Req() req: any,
+    @Param("sid") sid: string,
+  ) {
+    await access(this.db, req, sid);
+    const p = paging(req);
+    const q = String(req.query.q || "").trim();
+    const role = String(req.query.role || "").trim();
+    const rows = await this.db.q(
+      `SELECT u.id,u.name,e.kind,
+        coalesce((SELECT jsonb_agg(sg.name) FROM group_members gm JOIN study_groups sg ON sg.id=gm.group_id WHERE gm.user_id=u.id AND sg.section_id=$1),'[]'::jsonb) groups
+       FROM enrollments e JOIN users u ON u.id=e.user_id
+       WHERE e.section_id=$1 AND e.active
+         AND ($2 = '' OR u.name ILIKE $3)
+         AND ($4 = '' OR e.kind = $4)
+       ORDER BY e.kind,u.name LIMIT $5 OFFSET $6`,
+      [sid, q, `%${q}%`, role, p.limit, p.offset],
     );
-    return ok({ ...section, members });
+    const total = Number(
+      (
+        await this.db.one(
+          "SELECT count(*) AS n FROM enrollments e JOIN users u ON u.id=e.user_id WHERE e.section_id=$1 AND e.active AND ($2 = '' OR u.name ILIKE $3) AND ($4 = '' OR e.kind = $4)",
+          [sid, q, `%${q}%`, role],
+        )
+      )?.n || 0,
+    );
+    return ok(rows, { ...p, total });
+  }
+  @Patch("courses/:sid") async updateCourse(
+    @Req() req: any,
+    @Param("sid") sid: string,
+  ) {
+    const s = await access(this.db, req, sid, "course.manage", true);
+    const b = parse(
+      z.object({
+        description: z.string().trim().max(10000).optional(),
+        skill_level: z.enum(["Beginner", "Intermediate", "Advanced"]).optional(),
+        language: z.enum(["vi", "en"]).optional(),
+      }),
+      req.body,
+    );
+    const offering = await this.db.one(
+      "SELECT course_id FROM course_offerings WHERE id=$1",
+      [s.offering_id],
+    );
+    const row = await this.db.one(
+      "UPDATE courses SET description=coalesce($2,description), skill_level=coalesce($3,skill_level), language=coalesce($4,language) WHERE id=$1 RETURNING id,code,name,description,skill_level,language",
+      [offering!.course_id, b.description, b.skill_level, b.language],
+    );
+    await audit(this.db, req, "COURSE_UPDATED", "course", offering!.course_id, null, b);
+    return ok(row);
   }
   @Get("courses/:sid/modules") async modules(
     @Req() req: any,
@@ -141,6 +227,42 @@ export class CourseController {
     );
     await audit(this.db, req, "MODULE_UPDATED", "module", id, m, b);
     return ok(r);
+  }
+  @Delete("modules/:id") async deleteModule(
+    @Req() req: any,
+    @Param("id") mid: string,
+  ) {
+    const m = await owned(this.db, "modules", mid);
+    await access(this.db, req, m.section_id, "module.manage", true);
+    await this.db.tx(async (tx) => {
+      await tx.q("UPDATE module_items SET deleted_at=now() WHERE module_id=$1 AND deleted_at IS NULL", [mid]);
+      await tx.q("UPDATE modules SET deleted_at=now() WHERE id=$1", [mid]);
+      await audit(tx, req, "MODULE_ARCHIVED", "module", mid);
+    });
+    return ok({ archived: true });
+  }
+  @Post("courses/:sid/modules/reorder") async reorderModules(
+    @Req() req: any,
+    @Param("sid") sid: string,
+  ) {
+    await access(this.db, req, sid, "module.manage", true);
+    const b = parse(z.object({ ids: z.array(uuid).min(1).max(200) }), req.body);
+    if (new Set(b.ids).size !== b.ids.length)
+      throw new BadRequestException("Danh sách module bị trùng.");
+    await this.db.tx(async (tx) => {
+      const existing = await tx.q(
+        "SELECT id FROM modules WHERE section_id=$1 AND deleted_at IS NULL",
+        [sid],
+      );
+      const valid = new Set(existing.map((x) => x.id));
+      for (const mid of b.ids)
+        if (!valid.has(mid))
+          throw new BadRequestException("Module không thuộc học phần.");
+      for (const [pos, mid] of b.ids.entries())
+        await tx.q("UPDATE modules SET position=$2 WHERE id=$1", [mid, pos]);
+      await audit(tx, req, "MODULES_REORDERED", "section", sid, null, b);
+    });
+    return ok({ reordered: true });
   }
   @Post("modules/:id/items") async createItem(
     @Req() req: any,
@@ -314,6 +436,37 @@ export class CourseController {
       return a;
     });
     return ok(row);
+  }
+  @Patch("announcements/:id") async updateAnnouncement(
+    @Req() req: any,
+    @Param("id") aid: string,
+  ) {
+    const old = await owned(this.db, "announcements", aid);
+    await access(this.db, req, old.section_id, "announcement.manage", true);
+    const b = parse(
+      z.object({
+        title: title.optional(),
+        content: text.optional(),
+        pinned: z.boolean().optional(),
+      }),
+      req.body,
+    );
+    const row = await this.db.one(
+      "UPDATE announcements SET title=coalesce($2,title), content=coalesce($3,content), pinned=coalesce($4,pinned) WHERE id=$1 RETURNING *",
+      [aid, b.title, b.content, b.pinned],
+    );
+    await audit(this.db, req, "ANNOUNCEMENT_UPDATED", "announcement", aid, old, b);
+    return ok(row);
+  }
+  @Delete("announcements/:id") async deleteAnnouncement(
+    @Req() req: any,
+    @Param("id") aid: string,
+  ) {
+    const old = await owned(this.db, "announcements", aid);
+    await access(this.db, req, old.section_id, "announcement.manage", true);
+    await this.db.q("DELETE FROM announcements WHERE id=$1", [aid]);
+    await audit(this.db, req, "ANNOUNCEMENT_DELETED", "announcement", aid);
+    return ok({ deleted: true });
   }
   @Get("courses/:sid/groups") async groups(
     @Req() req: any,

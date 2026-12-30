@@ -333,6 +333,7 @@ export class AdminController {
   @Post("sis/preview") async preview(@Req() r: any) {
     permission(r, "sis.manage");
     const payload = parse(sis, r.body);
+    const institution = user(r).institution_id;
     for (const key of [
       "users",
       "courses",
@@ -344,9 +345,71 @@ export class AdminController {
       if (new Set(ids).size !== ids.length)
         throw new BadRequestException(`Trùng mã nguồn trong ${key}.`);
     }
-    const summary = Object.fromEntries(
-      Object.entries(payload).map(([k, v]) => [k, v.length]),
-    );
+    const issues: string[] = [];
+    for (const t of payload.terms) {
+      if (new Date(t.ends_at) <= new Date(t.starts_at))
+        issues.push(`Học kỳ ${t.external_id}: ngày kết thúc phải sau ngày bắt đầu.`);
+    }
+    const [dbCourses, dbTerms, dbSections, dbUsers] = await Promise.all([
+      this.db.q("SELECT external_id, code FROM courses WHERE institution_id=$1", [institution]),
+      this.db.q("SELECT external_id FROM terms WHERE institution_id=$1", [institution]),
+      this.db.q("SELECT s.external_id FROM sections s JOIN course_offerings o ON o.id=s.offering_id JOIN courses c ON c.id=o.course_id WHERE c.institution_id=$1", [institution]),
+      this.db.q("SELECT external_id, email FROM users WHERE institution_id=$1", [institution]),
+    ]);
+    const knownCourses = new Set([
+      ...dbCourses.map((x) => x.external_id).filter(Boolean),
+      ...payload.courses.map((x) => x.external_id),
+    ]);
+    const knownTerms = new Set([
+      ...dbTerms.map((x) => x.external_id).filter(Boolean),
+      ...payload.terms.map((x) => x.external_id),
+    ]);
+    const knownSections = new Set([
+      ...dbSections.map((x) => x.external_id).filter(Boolean),
+      ...payload.sections.map((x) => x.external_id),
+    ]);
+    const knownUsers = new Set([
+      ...dbUsers.map((x) => x.external_id).filter(Boolean),
+      ...payload.users.map((x) => x.external_id),
+    ]);
+    for (const u of payload.users) {
+      const clash = dbUsers.find(
+        (x) =>
+          x.email.toLowerCase() === u.email.toLowerCase() &&
+          x.external_id !== u.external_id,
+      );
+      if (clash)
+        issues.push(
+          `Người dùng ${u.external_id}: email ${u.email} đã thuộc mã nguồn ${clash.external_id || "(nội bộ)"}.`,
+        );
+    }
+    for (const c of payload.courses) {
+      const clash = dbCourses.find(
+        (x) => x.code === c.code && x.external_id !== c.external_id,
+      );
+      if (clash)
+        issues.push(
+          `Môn học ${c.external_id}: mã môn ${c.code} đã thuộc mã nguồn ${clash.external_id || "(nội bộ)"}.`,
+        );
+    }
+    for (const s of payload.sections) {
+      if (!knownCourses.has(s.course_external_id))
+        issues.push(`Lớp ${s.external_id}: thiếu môn học ${s.course_external_id}.`);
+      if (!knownTerms.has(s.term_external_id))
+        issues.push(`Lớp ${s.external_id}: thiếu học kỳ ${s.term_external_id}.`);
+    }
+    for (const e of payload.enrollments) {
+      if (!knownSections.has(e.section_external_id))
+        issues.push(`Ghi danh: thiếu lớp ${e.section_external_id}.`);
+      if (!knownUsers.has(e.user_external_id))
+        issues.push(`Ghi danh: thiếu người dùng ${e.user_external_id}.`);
+    }
+    const summary: Record<string, any> = {
+      ...Object.fromEntries(
+        Object.entries(payload).map(([k, v]) => [k, v.length]),
+      ),
+      issues,
+    };
     return ok(
       await this.db.one(
         "INSERT INTO sis_sync_jobs(actor_id,payload,summary) VALUES($1,$2,$3) RETURNING id,status,summary",

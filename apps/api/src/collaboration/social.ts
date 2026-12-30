@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Param,
   Req,
   Inject,
@@ -92,7 +93,11 @@ export class SocialController {
     await access(this.db, r, d.section_id, "discussion.create", true);
     if (d.locked) throw new ForbiddenException("Thảo luận đã khóa.");
     const b = parse(
-      z.object({ content: text, parent_id: uuid.nullable().optional() }),
+      z.object({
+        content: text,
+        parent_id: uuid.nullable().optional(),
+        file_ids: z.array(uuid).max(5).default([]),
+      }),
       r.body,
     );
     if (
@@ -101,9 +106,18 @@ export class SocialController {
         id
     )
       throw new BadRequestException();
+    for (const fid of b.file_ids) {
+      const f = await owned(this.db, "file_assets", fid);
+      if (
+        f.section_id !== d.section_id ||
+        f.status !== "READY" ||
+        (f.owner_id !== user(r).id && f.visibility !== "COURSE")
+      )
+        throw new ForbiddenException("Tệp đính kèm không hợp lệ.");
+    }
     const p = await this.db.one(
-      "INSERT INTO discussion_posts(discussion_id,author_id,parent_id,content) VALUES($1,$2,$3,$4) RETURNING *",
-      [id, user(r).id, b.parent_id || null, b.content],
+      "INSERT INTO discussion_posts(discussion_id,author_id,parent_id,content,file_ids) VALUES($1,$2,$3,$4,$5) RETURNING *",
+      [id, user(r).id, b.parent_id || null, b.content, JSON.stringify(b.file_ids)],
     );
     if (d.author_id !== user(r).id)
       await notify(
@@ -150,6 +164,17 @@ export class SocialController {
     );
     return ok({ read: true });
   }
+  @Delete("notifications/:id") async deleteNotification(
+    @Req() r: any,
+    @Param("id") nid: string,
+  ) {
+    parse(uuid, nid);
+    await this.db.q("DELETE FROM notifications WHERE id=$1 AND user_id=$2", [
+      nid,
+      user(r).id,
+    ]);
+    return ok({ deleted: true });
+  }
   @Get("notification-preferences") async prefs(@Req() r: any) {
     return ok(
       (
@@ -163,17 +188,40 @@ export class SocialController {
   @Post("notification-preferences") async savePrefs(@Req() r: any) {
     const b = parse(
       z.object({
-        assignment_email: z.boolean(),
-        announcement_email: z.boolean(),
-        grade_email: z.boolean(),
+        assignment_email: z.boolean().optional(),
+        announcement_email: z.boolean().optional(),
+        grade_email: z.boolean().optional(),
+        disabled: z.boolean().optional(),
+        matrix: z
+          .record(
+            z.string().max(80),
+            z.object({
+              web: z.boolean(),
+              email: z.boolean(),
+              mobile: z.boolean(),
+            }),
+          )
+          .optional(),
       }),
       r.body,
     );
+    const existing =
+      (
+        await this.db.one(
+          "SELECT preferences FROM notification_preferences WHERE user_id=$1",
+          [user(r).id],
+        )
+      )?.preferences || {};
+    const merged = {
+      ...existing,
+      ...b,
+      matrix: b.matrix ? { ...(existing.matrix || {}), ...b.matrix } : existing.matrix,
+    };
     await this.db.q(
       "INSERT INTO notification_preferences VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET preferences=excluded.preferences",
-      [user(r).id, JSON.stringify(b)],
+      [user(r).id, JSON.stringify(merged)],
     );
-    return ok(b);
+    return ok(merged);
   }
   @Get("contacts") async contacts(@Req() r: any) {
     const p = paging(r);
@@ -219,26 +267,124 @@ export class SocialController {
       to = r.query.to
         ? parse(date, r.query.to)
         : new Date(Date.now() + 60 * 86400000).toISOString();
-    return ok(
-      await this.db.q(
-        `SELECT e.*,s.name section,t.join_url,t.sync_status FROM calendar_events e LEFT JOIN sections s ON s.id=e.section_id LEFT JOIN teams_meetings t ON t.event_id=e.id WHERE e.starts_at BETWEEN $2 AND $3 AND (e.owner_id=$1 OR EXISTS(SELECT 1 FROM enrollments en WHERE en.section_id=e.section_id AND en.user_id=$1 AND en.active) OR $4) UNION ALL SELECT a.id,a.section_id,NULL,a.title,'ASSIGNMENT',a.due_at,a.due_at+interval '1 hour','',a.created_at,s.name,NULL,NULL FROM assignments a JOIN sections s ON s.id=a.section_id WHERE a.due_at BETWEEN $2 AND $3 AND a.status='PUBLISHED' AND a.deleted_at IS NULL AND (EXISTS(SELECT 1 FROM enrollments en WHERE en.section_id=a.section_id AND en.user_id=$1 AND en.active) OR $4) ORDER BY starts_at LIMIT 200`,
-        [uid, from, to, can(r, "system.manage")],
-      ),
+    const rows = await this.db.q(
+      `SELECT e.id,e.section_id,e.owner_id,e.title,e.kind,e.starts_at,e.ends_at,e.location,e.created_at,e.description,e.scope,e.repeat_group_id,s.name section,t.join_url,t.sync_status FROM calendar_events e LEFT JOIN sections s ON s.id=e.section_id LEFT JOIN teams_meetings t ON t.event_id=e.id WHERE e.starts_at BETWEEN $2 AND $3 AND (e.owner_id=$1 OR e.scope='SITE' OR EXISTS(SELECT 1 FROM enrollments en WHERE en.section_id=e.section_id AND en.user_id=$1 AND en.active) OR $4) UNION ALL SELECT a.id,a.section_id,NULL,a.title,'ASSIGNMENT',a.due_at,a.due_at+interval '1 hour','',a.created_at,'','COURSE',NULL::uuid,s.name,NULL,NULL FROM assignments a JOIN sections s ON s.id=a.section_id WHERE a.due_at BETWEEN $2 AND $3 AND a.status='PUBLISHED' AND a.deleted_at IS NULL AND (EXISTS(SELECT 1 FROM enrollments en WHERE en.section_id=a.section_id AND en.user_id=$1 AND en.active) OR $4) ORDER BY starts_at LIMIT 501`,
+      [uid, from, to, can(r, "system.manage")],
     );
+    const has_more = rows.length > 500;
+    return ok(has_more ? rows.slice(0, 500) : rows, { has_more });
   }
   @Post("calendar") async reminder(@Req() r: any) {
     const b = parse(
-      z.object({ title, starts_at: date, ends_at: date }),
+      z.object({
+        title,
+        starts_at: date,
+        ends_at: date,
+        description: z.string().trim().max(4000).default(""),
+        location: z.string().trim().max(240).default(""),
+        scope: z
+          .enum(["USER", "COURSE", "CATEGORY", "GROUP", "SITE", "OTHER"])
+          .default("USER"),
+        section_id: uuid.nullable().optional(),
+        repeat_weeks: z.number().int().min(1).max(26).default(1),
+      }),
       r.body,
     );
     if (new Date(b.ends_at) <= new Date(b.starts_at))
       throw new BadRequestException("Giờ kết thúc phải sau giờ bắt đầu.");
+    let scope = b.scope;
+    let sectionId: string | null = null;
+    if (b.section_id) {
+      await access(this.db, r, b.section_id, "course.manage", true);
+      sectionId = b.section_id;
+      scope = "COURSE";
+    } else if (scope === "SITE" || scope === "CATEGORY") {
+      if (!can(r, "system.manage")) scope = "USER";
+    }
+    const kind = sectionId ? "TIMETABLE" : "REMINDER";
+    const startMs = new Date(b.starts_at).getTime();
+    const endMs = new Date(b.ends_at).getTime();
+    const groupId = b.repeat_weeks > 1 ? crypto.randomUUID() : null;
     return ok(
-      await this.db.one(
-        "INSERT INTO calendar_events(owner_id,title,kind,starts_at,ends_at) VALUES($1,$2,'REMINDER',$3,$4) RETURNING *",
-        [user(r).id, b.title, b.starts_at, b.ends_at],
-      ),
+      await this.db.tx(async (tx) => {
+        let first: any = null;
+        for (let i = 0; i < b.repeat_weeks; i++) {
+          const offset = i * 7 * 86400000;
+          const row = await tx.one(
+            "INSERT INTO calendar_events(section_id,owner_id,title,kind,starts_at,ends_at,location,description,scope,repeat_group_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *",
+            [
+              sectionId,
+              user(r).id,
+              b.title,
+              kind,
+              new Date(startMs + offset).toISOString(),
+              new Date(endMs + offset).toISOString(),
+              b.location,
+              b.description,
+              scope,
+              groupId,
+            ],
+          );
+          if (!first) first = row;
+        }
+        return first;
+      }),
     );
+  }
+  @Patch("calendar/:id") async updateEvent(
+    @Req() r: any,
+    @Param("id") eid: string,
+  ) {
+    const old = await owned(this.db, "calendar_events", eid);
+    if (old.section_id) {
+      await access(this.db, r, old.section_id, "course.manage", true);
+    } else if (old.owner_id !== user(r).id && !can(r, "system.manage")) {
+      throw new ForbiddenException("Bạn không có quyền sửa sự kiện này.");
+    }
+    const b = parse(
+      z.object({
+        title: title.optional(),
+        starts_at: date.optional(),
+        ends_at: date.optional(),
+        description: z.string().trim().max(4000).optional(),
+        location: z.string().trim().max(240).optional(),
+      }),
+      r.body,
+    );
+    const nextStart = b.starts_at || old.starts_at;
+    const nextEnd = b.ends_at || old.ends_at;
+    if (new Date(nextEnd) <= new Date(nextStart))
+      throw new BadRequestException("Giờ kết thúc phải sau giờ bắt đầu.");
+    const row = await this.db.one(
+      "UPDATE calendar_events SET title=coalesce($2,title), starts_at=$3, ends_at=$4, description=coalesce($5,description), location=coalesce($6,location) WHERE id=$1 RETURNING *",
+      [eid, b.title, nextStart, nextEnd, b.description, b.location],
+    );
+    await audit(this.db, r, "CALENDAR_EVENT_UPDATED", "calendar_event", eid);
+    return ok(row);
+  }
+  @Delete("calendar/:id") async deleteEvent(
+    @Req() r: any,
+    @Param("id") eid: string,
+  ) {
+    const old = await owned(this.db, "calendar_events", eid);
+    if (old.section_id) {
+      await access(this.db, r, old.section_id, "course.manage", true);
+    } else if (old.owner_id !== user(r).id && !can(r, "system.manage")) {
+      throw new ForbiddenException("Bạn không có quyền xóa sự kiện này.");
+    }
+    const deleteSeries = r.query.series === "1" && !!old.repeat_group_id;
+    if (deleteSeries) {
+      await this.db.q(
+        "DELETE FROM calendar_events WHERE repeat_group_id=$1 AND (owner_id=$2 OR $3)",
+        [old.repeat_group_id, user(r).id, can(r, "system.manage")],
+      );
+    } else {
+      await this.db.q("DELETE FROM calendar_events WHERE id=$1", [eid]);
+    }
+    await audit(this.db, r, "CALENDAR_EVENT_DELETED", "calendar_event", eid, null, {
+      series: deleteSeries,
+    });
+    return ok({ deleted: true, series: deleteSeries });
   }
   @Get("tasks") async tasks(@Req() r: any) {
     const p = paging(r);
