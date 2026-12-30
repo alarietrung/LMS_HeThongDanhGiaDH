@@ -16,6 +16,7 @@ import {
   BookOpen,
   ExternalLink,
   Download,
+  Trash2,
 } from "lucide-react";
 import { SupportThread, ticketStatus } from "../admin/operations";
 import { PageHead } from "../app";
@@ -162,27 +163,49 @@ function Notifications() {
       <State loading={loading} error={error} empty={!data?.length}>
         <div className="panel notification-list">
           {(data || []).map((n: Row) => (
-            <Link
+            <div
               key={n.id}
-              className={`notification ${n.read_at ? "read" : ""}`}
-              href={n.href}
-              onClick={() =>
-                api("/notifications/read", "POST", { id: n.id })
-                  .then(refresh)
-                  .catch(() => {})
-              }
+              style={{ display: "flex", alignItems: "center", gap: 8 }}
             >
-              <span className="stat-icon wine">
-                <Bell size={19} />
-              </span>
-              <span>
-                <strong>{n.title}</strong>
-                <p>{n.content}</p>
-                <small>{date(n.created_at, true)}</small>
-              </span>
-              {!n.read_at && <span className="notice-dot" />}
-              <ChevronRight size={18} />
-            </Link>
+              <Link
+                style={{ flex: 1 }}
+                className={`notification ${n.read_at ? "read" : ""}`}
+                href={n.href}
+                onClick={() =>
+                  api("/notifications/read", "POST", { id: n.id })
+                    .then(refresh)
+                    .catch(() => {})
+                }
+              >
+                <span className="stat-icon wine">
+                  <Bell size={19} />
+                </span>
+                <span>
+                  <strong>{n.title}</strong>
+                  <p>{n.content}</p>
+                  <small>{date(n.created_at, true)}</small>
+                </span>
+                {!n.read_at && <span className="notice-dot" />}
+                <ChevronRight size={18} />
+              </Link>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Xóa thông báo"
+                title="Xóa thông báo"
+                onClick={async () => {
+                  try {
+                    await api(`/notifications/${n.id}`, "DELETE");
+                    refresh();
+                    toast("Đã xóa thông báo.");
+                  } catch (e: any) {
+                    toast(e.message);
+                  }
+                }}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
           ))}
         </div>
       </State>

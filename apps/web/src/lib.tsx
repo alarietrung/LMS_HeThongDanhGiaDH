@@ -9,13 +9,18 @@ import React, {
 import { X, LoaderCircle, Inbox, AlertCircle } from "lucide-react";
 export type Row = Record<string, any>;
 let csrf = "";
+let onUnauthorized: (() => void) | null = null;
 export const setCsrf = (value: string) => {
   csrf = value;
+};
+export const setUnauthorizedHandler = (fn: (() => void) | null) => {
+  onUnauthorized = fn;
 };
 export async function api(
   path: string,
   method = "GET",
   body?: any,
+  signal?: AbortSignal,
 ): Promise<any> {
   const headers: Record<string, string> = {};
   if (body !== undefined && !(body instanceof FormData))
@@ -29,6 +34,7 @@ export async function api(
     {
       method,
       headers,
+      signal,
       body:
         body === undefined
           ? undefined
@@ -40,6 +46,9 @@ export async function api(
     },
   );
   const payload = await response.json().catch(() => ({}));
+  if (response.status === 401 && path !== "/me" && !path.startsWith("/auth")) {
+    onUnauthorized?.();
+  }
   if (!response.ok)
     throw new Error(
       payload.error?.message || payload.message || "Không thể kết nối máy chủ.",
@@ -71,20 +80,22 @@ export function useApi(path: string | null) {
       setLoading(false);
       return;
     }
+    const ctrl = new AbortController();
     setLoading(true);
     setError("");
-    api(path)
+    api(path, "GET", undefined, ctrl.signal)
       .then((v) => {
         if (active) setData(v);
       })
       .catch((e) => {
-        if (active) setError(e.message);
+        if (active && e?.name !== "AbortError") setError(e.message);
       })
       .finally(() => {
         if (active) setLoading(false);
       });
     return () => {
       active = false;
+      ctrl.abort();
     };
   }, [path, version]);
   return { data, error, loading };
