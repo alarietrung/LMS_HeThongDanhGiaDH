@@ -10,6 +10,10 @@ import {
   CheckCircle2,
   ShieldCheck,
   Flag,
+  BarChart3,
+  Trash2,
+  Upload,
+  Lock,
 } from "lucide-react";
 import {
   api,
@@ -47,11 +51,18 @@ export function Quizzes({ sid, manage }: { sid: string; manage: boolean }) {
   const router = useRouter(),
     [open, setOpen] = useState(false),
     [reviewQuiz, setReviewQuiz] = useState<Row | null>(null),
+    [analysisQuiz, setAnalysisQuiz] = useState<Row | null>(null),
+    [pwQuiz, setPwQuiz] = useState<Row | null>(null),
     [busy, setBusy] = useState("");
-  async function start(id: string) {
-    setBusy(id);
+  async function start(q: Row, password?: string) {
+    if (q.has_password && password === undefined) {
+      setPwQuiz(q);
+      return;
+    }
+    setBusy(q.id);
     try {
-      const a = await api(`/quizzes/${id}/attempts`, "POST", {});
+      const a = await api(`/quizzes/${q.id}/attempts`, "POST", password ? { password } : {});
+      setPwQuiz(null);
       router.push(`/quiz/${a.id}`);
     } catch (e: any) {
       toast(e.message);
@@ -83,8 +94,16 @@ export function Quizzes({ sid, manage }: { sid: string; manage: boolean }) {
             </span>
             <div className="assignment-copy">
               <Badge tone="blue">
-                {q.question_count} câu hỏi · {q.duration_minutes} phút
+                {q.random_count
+                  ? `${q.question_count} cố định + ${q.random_count} ngẫu nhiên`
+                  : `${q.question_count} câu hỏi`}{" "}
+                · {q.duration_minutes} phút
               </Badge>
+              {q.has_password && (
+                <Badge tone="gold">
+                  <Lock size={11} /> Có mật khẩu
+                </Badge>
+              )}
               <h3>{q.title}</h3>
               <p>{q.description}</p>
               <div className="metadata">
@@ -104,7 +123,7 @@ export function Quizzes({ sid, manage }: { sid: string; manage: boolean }) {
                     new Date(q.closes_at) < new Date()
                   }
                   className="button primary"
-                  onClick={() => start(q.id)}
+                  onClick={() => start(q)}
                 >
                   <Play size={15} />
                   {busy === q.id ? "Đang mở…" : "Làm bài"}
@@ -121,6 +140,19 @@ export function Quizzes({ sid, manage }: { sid: string; manage: boolean }) {
                   <button className="button" onClick={() => setReviewQuiz(q)}>
                     Xem và chấm bài
                   </button>
+                  <button className="button" onClick={() => setAnalysisQuiz(q)}>
+                    <BarChart3 size={14} /> Phân tích câu hỏi
+                  </button>
+                  <button
+                    className="button"
+                    onClick={async () => {
+                      await api(`/quizzes/${q.id}`, "DELETE");
+                      refresh();
+                      toast("Đã lưu trữ bài kiểm tra.");
+                    }}
+                  >
+                    <Trash2 size={14} /> Lưu trữ
+                  </button>
                 </>
               )}
             </div>
@@ -134,6 +166,30 @@ export function Quizzes({ sid, manage }: { sid: string; manage: boolean }) {
           wide
         >
           <QuizReview quizId={reviewQuiz.id} />
+        </Dialog>
+      )}
+      {analysisQuiz && (
+        <Dialog
+          title={`Phân tích độ khó câu hỏi · ${analysisQuiz.title}`}
+          onClose={() => setAnalysisQuiz(null)}
+          wide
+        >
+          <QuizAnalysisPanel quizId={analysisQuiz.id} />
+        </Dialog>
+      )}
+      {pwQuiz && (
+        <Dialog
+          title={`Nhập mật khẩu · ${pwQuiz.title}`}
+          onClose={() => setPwQuiz(null)}
+        >
+          <Form
+            label="Bắt đầu làm bài"
+            onSubmit={async (f) => {
+              await start(pwQuiz, val(f, "password"));
+            }}
+          >
+            <Field name="password" label="Mật khẩu vào bài kiểm tra" type="password" />
+          </Form>
         </Dialog>
       )}
       {open && (
@@ -151,6 +207,9 @@ export function Quizzes({ sid, manage }: { sid: string; manage: boolean }) {
                 question_ids: f.getAll("question_ids"),
                 review_policy: val(f, "review_policy"),
                 shuffle: true,
+                password: val(f, "password") || undefined,
+                random_count: Number(f.get("random_count")) || null,
+                random_tag: val(f, "random_tag") || null,
               });
               setOpen(false);
               refresh();
@@ -189,6 +248,27 @@ export function Quizzes({ sid, manage }: { sid: string; manage: boolean }) {
                 <option value="IMMEDIATE">Ngay sau khi nộp</option>
               </select>
             </Field>
+            <div className="form-grid">
+              <Field
+                name="password"
+                label="Mật khẩu vào thi (tùy chọn)"
+                type="password"
+                required={false}
+              />
+              <Field
+                name="random_count"
+                label="Rút thêm số câu ngẫu nhiên từ ngân hàng"
+                type="number"
+                min={0}
+                max={100}
+                required={false}
+              />
+              <Field
+                name="random_tag"
+                label="Lọc theo tag khi rút ngẫu nhiên (tùy chọn)"
+                required={false}
+              />
+            </div>
             <h3>Chọn câu hỏi</h3>
             {questions.data?.length ? (
               questions.data.map((q: Row) => (
@@ -217,24 +297,48 @@ export function QuestionBank({ sid }: { sid: string }) {
     ),
     { refresh, toast } = useSession();
   const [open, setOpen] = useState(false),
+    [importOpen, setImportOpen] = useState(false),
     [type, setType] = useState("SINGLE_CHOICE");
   return (
     <section>
       <div className="section-head">
         <h2>Ngân hàng câu hỏi</h2>
-        <button className="button primary" onClick={() => setOpen(true)}>
-          <Plus size={17} />
-          Thêm câu hỏi
-        </button>
+        <div className="actions" style={{ marginTop: 0 }}>
+          <button className="button" onClick={() => setImportOpen(true)}>
+            <Upload size={16} /> Nhập CSV hàng loạt
+          </button>
+          <button className="button primary" onClick={() => setOpen(true)}>
+            <Plus size={17} />
+            Thêm câu hỏi
+          </button>
+        </div>
       </div>
       <State loading={loading} error={error} empty={!data?.length}>
         {(data || []).map((q: Row, i: number) => (
           <article className="panel question-bank" key={q.id}>
             <div className="section-head">
               <Badge tone="blue">{types[q.type]}</Badge>
-              <small>
-                {q.points} điểm · Phiên bản {q.version}
-              </small>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <small>
+                  {q.points} điểm · Phiên bản {q.version}
+                </small>
+                <button
+                  type="button"
+                  className="button"
+                  style={{ padding: "4px 8px", minHeight: 28 }}
+                  onClick={async () => {
+                    try {
+                      await api(`/questions/${q.id}`, "DELETE");
+                      refresh();
+                      toast("Đã xóa câu hỏi.");
+                    } catch (e: any) {
+                      toast(e.message);
+                    }
+                  }}
+                >
+                  <Trash2 size={13} /> Xoá
+                </button>
+              </div>
             </div>
             <h3>
               {i + 1}. {q.prompt}
@@ -345,7 +449,119 @@ export function QuestionBank({ sid }: { sid: string }) {
           </Form>
         </Dialog>
       )}
+      {importOpen && (
+        <Dialog title="Nhập câu hỏi hàng loạt (CSV)" onClose={() => setImportOpen(false)} wide>
+          <Form
+            label="Nhập câu hỏi"
+            onSubmit={async (f) => {
+              const lines = val(f, "csv")
+                .split(/\r?\n/)
+                .map((l) => l.trim())
+                .filter(Boolean);
+              const questions = lines.map((line) => {
+                const [qtype, prompt, optStr, ansStr, ptsStr, explanation = "", tagStr = ""] =
+                  line.split(";").map((x) => x.trim());
+                const options = optStr ? optStr.split("|").map((x) => x.trim()).filter(Boolean) : [];
+                let answer: any = ansStr;
+                if (["SINGLE_CHOICE", "TRUE_FALSE"].includes(qtype)) answer = Number(ansStr) - 1;
+                else if (qtype === "MULTIPLE_CHOICE")
+                  answer = ansStr.split(",").map((x) => Number(x.trim()) - 1);
+                else if (qtype === "NUMERIC") answer = { value: Number(ansStr), tolerance: 0 };
+                else if (["ESSAY", "FILE_UPLOAD"].includes(qtype)) answer = null;
+                const tags = tagStr ? tagStr.split("|").map((x) => x.trim()).filter(Boolean) : [];
+                return {
+                  type: qtype,
+                  prompt,
+                  options,
+                  answer,
+                  points: Number(ptsStr) || 1,
+                  explanation,
+                  tags,
+                };
+              });
+              const res = await api(`/courses/${sid}/questions/import`, "POST", {
+                questions,
+              });
+              setImportOpen(false);
+              refresh();
+              toast(`Đã nhập thành công ${res.imported} câu hỏi.`);
+            }}
+          >
+            <p className="muted">
+              Mỗi dòng 1 câu theo định dạng ngăn cách dấu chấm phẩy <code>;</code>:
+              <br />
+              <code>LOẠI; Nội dung; Phương án (ngăn bằng |); Đáp án (số thứ tự từ 1); Điểm; Giải thích; Tags (|)</code>
+            </p>
+            <Field
+              name="csv"
+              label="Danh sách câu hỏi"
+              type="textarea"
+              rows={7}
+              value={
+                "SINGLE_CHOICE; Giao thức nào cấp phát IP tự động?; DNS|DHCP|HTTP|SSH; 2; 1; DHCP cấp IP động; mang|co-ban\nTRUE_FALSE; HTTPS sử dụng mã hóa TLS.; Đúng|Sai; 1; 1; HTTPS mã hóa kênh truyền; bao-mat"
+              }
+            />
+          </Form>
+        </Dialog>
+      )}
     </section>
+  );
+}
+function QuizAnalysisPanel({ quizId }: { quizId: string }) {
+  const { data, loading, error } = useApi(`/quizzes/${quizId}/analysis`);
+  return (
+    <State loading={loading} error={error}>
+      {data && (
+        <>
+          <div className="info" style={{ marginBottom: 14 }}>
+            Tổng lượt làm đã nộp: <strong>{data.total_attempts}</strong> · Điểm
+            trung bình: <strong>{data.average_score}</strong>
+          </div>
+          {data.items?.length ? (
+            <div className="table-scroll">
+              <table className="remui-amber-table">
+                <thead>
+                  <tr>
+                    <th>Câu hỏi</th>
+                    <th>Lượt trả lời</th>
+                    <th>Tỷ lệ đúng (p-value)</th>
+                    <th>Điểm TB</th>
+                    <th>Đánh giá độ khó</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.items.map((it: Row) => (
+                    <tr key={it.id}>
+                      <td>{it.prompt}</td>
+                      <td>{it.attempts}</td>
+                      <td>{it.correct_rate}%</td>
+                      <td>
+                        {it.avg_points} / {it.points}
+                      </td>
+                      <td>
+                        <Badge
+                          tone={
+                            it.difficulty === "Dễ"
+                              ? "green"
+                              : it.difficulty === "Trung bình"
+                                ? "gold"
+                                : "wine"
+                          }
+                        >
+                          {it.difficulty}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty text="Chưa có bài làm đã nộp để phân tích" />
+          )}
+        </>
+      )}
+    </State>
   );
 }
 export function QuizAttempt({ attemptId }: { attemptId: string }) {

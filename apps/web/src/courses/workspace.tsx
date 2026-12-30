@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   ShieldCheck,
   MessageSquare,
+  Trash2,
 } from "lucide-react";
 import {
   api,
@@ -119,6 +120,23 @@ export function FileLibrary({ sid, manage }: { sid: string; manage: boolean }) {
                     Xem
                     <ArrowUpRight size={14} />
                   </a>
+                )}
+                {(f.owner_id === me.id || manage) && (
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={async () => {
+                      try {
+                        await api(`/files/${f.id}`, "DELETE");
+                        refresh();
+                        toast("Đã xóa tệp.");
+                      } catch (e: any) {
+                        toast(e.message);
+                      }
+                    }}
+                  >
+                    <Trash2 size={14} /> Xoá
+                  </button>
                 )}
               </div>
               {f.owner_id === me.id && manage && (

@@ -9,6 +9,11 @@ import {
   CheckCircle2,
   Pencil,
   ClipboardCheck,
+  Trash2,
+  Lock,
+  Unlock,
+  QrCode,
+  RefreshCw,
 } from "lucide-react";
 import {
   api,
@@ -35,6 +40,7 @@ export function Assignments({ sid, manage }: { sid: string; manage: boolean }) {
     rubrics = useApi(manage ? `/courses/${sid}/rubrics` : null),
     { refresh, toast } = useSession();
   const [create, setCreate] = useState(false),
+    [editing, setEditing] = useState<Row | null>(null),
     [selected, setSelected] = useState<Row | null>(null);
   return (
     <section>
@@ -87,16 +93,46 @@ export function Assignments({ sid, manage }: { sid: string; manage: boolean }) {
                     {a.attempts}/{a.max_attempts} lần nộp
                   </span>
                   {a.rubric_title && <span>Rubric: {a.rubric_title}</span>}
+                  <span>Nhóm điểm: {a.category || "Assignments"}</span>
+                  {a.anonymous_grading && <Badge tone="blue">Chấm ẩn danh</Badge>}
                 </div>
               </div>
-              <button className="button primary" onClick={() => setSelected(a)}>
-                {manage
-                  ? "Xem bài & chấm"
-                  : a.submitted_at
-                    ? "Xem bài đã nộp"
-                    : "Nộp bài"}{" "}
-                <Upload size={16} />
-              </button>
+              <div className="stack-actions">
+                <button className="button primary" onClick={() => setSelected(a)}>
+                  {manage
+                    ? "Xem bài & chấm"
+                    : a.submitted_at
+                      ? "Xem bài đã nộp"
+                      : "Nộp bài"}{" "}
+                  <Upload size={16} />
+                </button>
+                {manage && (
+                  <div className="actions" style={{ marginTop: 0 }}>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => setEditing(a)}
+                    >
+                      <Pencil size={14} /> Sửa
+                    </button>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={async () => {
+                        try {
+                          await api(`/assignments/${a.id}`, "DELETE");
+                          refresh();
+                          toast("Đã lưu trữ bài tập.");
+                        } catch (e: any) {
+                          toast(e.message);
+                        }
+                      }}
+                    >
+                      <Trash2 size={14} /> Lưu trữ
+                    </button>
+                  </div>
+                )}
+              </div>
             </article>
           ))}
         </div>
@@ -116,6 +152,8 @@ export function Assignments({ sid, manage }: { sid: string; manage: boolean }) {
                 late_allowed: f.get("late_allowed") === "on",
                 rubric_id: val(f, "rubric_id") || null,
                 status: val(f, "status"),
+                category: val(f, "category") || "Assignments",
+                anonymous_grading: f.get("anonymous_grading") === "on",
               });
               setCreate(false);
               refresh();
@@ -162,6 +200,15 @@ export function Assignments({ sid, manage }: { sid: string; manage: boolean }) {
                 ))}
               </select>
             </Field>
+            <Field name="category" label="Nhóm điểm">
+              <select name="category" defaultValue="Assignments">
+                <option value="Chuyên cần">Chuyên cần</option>
+                <option value="Giữa kỳ">Giữa kỳ</option>
+                <option value="Cuối kỳ">Cuối kỳ</option>
+                <option value="Assignments">Assignments</option>
+                <option value="Quiz">Quiz</option>
+              </select>
+            </Field>
             <Field name="status" label="Trạng thái">
               <select name="status">
                 <option value="PUBLISHED">Công bố ngay</option>
@@ -171,6 +218,95 @@ export function Assignments({ sid, manage }: { sid: string; manage: boolean }) {
             <label className="check">
               <input name="late_allowed" type="checkbox" defaultChecked />
               Cho phép nộp trễ
+            </label>
+            <label className="check">
+              <input name="anonymous_grading" type="checkbox" />
+              Chấm ẩn danh (ẩn tên sinh viên cho đến khi công bố điểm)
+            </label>
+          </Form>
+        </Dialog>
+      )}
+      {editing && (
+        <Dialog title={`Chỉnh sửa · ${editing.title}`} onClose={() => setEditing(null)} wide>
+          <Form
+            label="Lưu chỉnh sửa"
+            onSubmit={async (f) => {
+              await api(`/assignments/${editing.id}`, "PATCH", {
+                title: val(f, "title"),
+                description: val(f, "description"),
+                due_at: iso(f.get("due_at")),
+                points: Number(f.get("points")),
+                max_attempts: Number(f.get("max_attempts")),
+                category: val(f, "category"),
+                status: val(f, "status"),
+                late_allowed: f.get("late_allowed") === "on",
+                anonymous_grading: f.get("anonymous_grading") === "on",
+              });
+              setEditing(null);
+              refresh();
+              toast("Đã cập nhật bài tập.");
+            }}
+          >
+            <Field name="title" label="Tên bài tập" value={editing.title} />
+            <Field
+              name="description"
+              label="Yêu cầu bài tập"
+              type="textarea"
+              value={editing.description}
+            />
+            <div className="form-grid">
+              <Field
+                name="due_at"
+                label="Hạn nộp"
+                type="datetime-local"
+                value={localDate(new Date(editing.due_at))}
+              />
+              <Field
+                name="points"
+                label="Điểm tối đa"
+                type="number"
+                value={editing.points}
+                min={1}
+              />
+              <Field
+                name="max_attempts"
+                label="Số lần nộp"
+                type="number"
+                value={editing.max_attempts}
+                min={1}
+                max={20}
+              />
+              <Field name="category" label="Nhóm điểm">
+                <select name="category" defaultValue={editing.category || "Assignments"}>
+                  <option value="Chuyên cần">Chuyên cần</option>
+                  <option value="Giữa kỳ">Giữa kỳ</option>
+                  <option value="Cuối kỳ">Cuối kỳ</option>
+                  <option value="Assignments">Assignments</option>
+                  <option value="Quiz">Quiz</option>
+                </select>
+              </Field>
+            </div>
+            <Field name="status" label="Trạng thái">
+              <select name="status" defaultValue={editing.status}>
+                <option value="PUBLISHED">Công bố</option>
+                <option value="DRAFT">Bản nháp</option>
+              </select>
+            </Field>
+            <label className="check">
+              <input
+                name="late_allowed"
+                type="checkbox"
+                defaultChecked={!!editing.late_allowed}
+              />
+              Cho phép nộp trễ
+            </label>
+            <label className="check">
+              <input
+                name="anonymous_grading"
+                type="checkbox"
+                defaultChecked={!!editing.anonymous_grading}
+              />
+              Chấm ẩn danh
             </label>
           </Form>
         </Dialog>
@@ -252,7 +388,17 @@ function SubmissionPanel({
           </p>
         </Form>
       )}
-      <h3>{manage ? "Bài nộp của lớp" : "Lịch sử bài nộp"}</h3>
+      <div className="section-head" style={{ marginTop: 18 }}>
+        <h3 style={{ margin: 0 }}>{manage ? "Bài nộp của lớp" : "Lịch sử bài nộp"}</h3>
+        {manage && (
+          <a
+            className="button"
+            href={`/api/v1/assignments/${a.id}/submissions/export.zip`}
+          >
+            <Download size={15} /> Tải tất cả bài nộp (.zip)
+          </a>
+        )}
+      </div>
       <State loading={loading} error={error} empty={!data?.length}>
         {(data || []).map((s: Row) => (
           <article className="submission" key={s.id}>
@@ -380,9 +526,67 @@ export function Grades({ sid }: { sid: string }) {
         </div>
         <div className="actions">
           {data?.manage && (
-            <button className="button" onClick={() => setWeights(true)}>
-              Trọng số
-            </button>
+            <>
+              <button
+                type="button"
+                className="button"
+                disabled={data?.grades_locked}
+                onClick={() => setWeights(true)}
+              >
+                Trọng số / Quy chế điểm
+              </button>
+              <button
+                type="button"
+                className="button"
+                disabled={data?.grades_locked}
+                onClick={async () => {
+                  try {
+                    const res = await api(
+                      `/courses/${sid}/attendance/sync-grade`,
+                      "POST",
+                      {},
+                    );
+                    refresh();
+                    toast(
+                      `Đã đồng bộ điểm Chuyên cần cho ${res.synced} sinh viên (${res.sessions} buổi).`,
+                    );
+                  } catch (e: any) {
+                    toast(e.message);
+                  }
+                }}
+              >
+                <RefreshCw size={15} /> Đồng bộ Chuyên cần
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={async () => {
+                  try {
+                    await api(`/courses/${sid}/grades/lock`, "PATCH", {
+                      locked: !data?.grades_locked,
+                    });
+                    refresh();
+                    toast(
+                      data?.grades_locked
+                        ? "Đã mở khóa sổ điểm."
+                        : "Đã khóa sổ điểm học phần.",
+                    );
+                  } catch (e: any) {
+                    toast(e.message);
+                  }
+                }}
+              >
+                {data?.grades_locked ? (
+                  <>
+                    <Unlock size={15} /> Mở khóa sổ điểm
+                  </>
+                ) : (
+                  <>
+                    <Lock size={15} /> Khóa sổ điểm
+                  </>
+                )}
+              </button>
+            </>
           )}
           <button
             className="button"
@@ -425,7 +629,21 @@ export function Grades({ sid }: { sid: string }) {
         </div>
       </div>
       <State loading={loading} error={error}>
+        {data?.grades_locked && (
+          <div className="info" style={{ marginBottom: 14 }}>
+            <Lock size={18} />
+            Sổ điểm học phần đang bị khóa ({date(data.grades_locked_at, true)}).
+            Không thể chỉnh sửa điểm cho tới khi được mở khóa.
+          </div>
+        )}
         <div className="weight-bar">
+          {data?.grade_scheme && data.grade_scheme !== "CUSTOM" && (
+            <Badge tone="wine">
+              {data.grade_scheme === "K25_20_30_50"
+                ? "Chuẩn K25, K26+ (20/30/50)"
+                : "Chuẩn Khóa cũ (10/30/60)"}
+            </Badge>
+          )}
           {(data?.categories || []).map((c: Row) => (
             <Badge key={c.name}>
               {c.name} · {c.weight}%
@@ -545,7 +763,50 @@ export function Grades({ sid }: { sid: string }) {
         </Dialog>
       )}
       {weights && (
-        <Dialog title="Trọng số sổ điểm" onClose={() => setWeights(false)}>
+        <Dialog title="Trọng số & Quy chế điểm MITUNI" onClose={() => setWeights(false)} wide>
+          <div className="panel" style={{ background: "var(--cream)", marginBottom: 16 }}>
+            <strong style={{ display: "block", marginBottom: 8 }}>
+              Áp dụng nhanh quy chế điểm MIT University
+            </strong>
+            <div className="actions" style={{ marginTop: 0 }}>
+              <button
+                type="button"
+                className="button primary"
+                onClick={async () => {
+                  try {
+                    await api(`/courses/${sid}/grade-scheme`, "POST", {
+                      scheme: "K25_20_30_50",
+                    });
+                    setWeights(false);
+                    refresh();
+                    toast("Đã áp dụng chuẩn K25, K26+: 20% Chuyên cần · 30% Giữa kỳ · 50% Cuối kỳ.");
+                  } catch (e: any) {
+                    toast(e.message);
+                  }
+                }}
+              >
+                Khóa K25, K26+ (20% CC · 30% GK · 50% CK)
+              </button>
+              <button
+                type="button"
+                className="button"
+                onClick={async () => {
+                  try {
+                    await api(`/courses/${sid}/grade-scheme`, "POST", {
+                      scheme: "LEGACY_10_30_60",
+                    });
+                    setWeights(false);
+                    refresh();
+                    toast("Đã áp dụng chuẩn Khóa cũ: 10% Chuyên cần · 30% Giữa kỳ · 60% Cuối kỳ.");
+                  } catch (e: any) {
+                    toast(e.message);
+                  }
+                }}
+              >
+                Khóa cũ (10% CC · 30% GK · 60% CK)
+              </button>
+            </div>
+          </div>
           <Form
             onSubmit={async (f) => {
               await api(
@@ -561,7 +822,7 @@ export function Grades({ sid }: { sid: string }) {
               toast("Đã cập nhật trọng số.");
             }}
           >
-            <p>Tổng các trọng số phải bằng 100%.</p>
+            <p>Hoặc tùy chỉnh thủ công (tổng trọng số phải bằng 100%):</p>
             {data.categories.map((c: Row) => (
               <Field
                 key={c.name}
@@ -591,7 +852,8 @@ export function Attendance({
   const { data, loading, error } = useApi(`/courses/${sid}/attendance`),
     { refresh, toast } = useSession();
   const [open, setOpen] = useState(false),
-    [active, setActive] = useState<Row | null>(null);
+    [active, setActive] = useState<Row | null>(null),
+    [qrSession, setQrSession] = useState<Row | null>(null);
   return (
     <section className="panel">
       <div className="section-head">
@@ -620,9 +882,52 @@ export function Attendance({
                 </Badge>
               )}
             </div>
-            <button className="button" onClick={() => setActive(a)}>
-              {manage ? "Danh sách" : "Nhập mã"}
-            </button>
+            <div className="actions" style={{ marginTop: 0 }}>
+              {manage && a.status === "OPEN" && (
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={() => setQrSession(a)}
+                >
+                  <QrCode size={15} /> Mã động QR
+                </button>
+              )}
+              <button className="button" onClick={() => setActive(a)}>
+                {manage ? "Danh sách" : "Nhập mã"}
+              </button>
+              {manage && (
+                <>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={async () => {
+                      await api(`/attendance/${a.id}`, "PATCH", {
+                        status: a.status === "OPEN" ? "CLOSED" : "OPEN",
+                      });
+                      refresh();
+                      toast(
+                        a.status === "OPEN"
+                          ? "Đã đóng buổi điểm danh."
+                          : "Đã mở lại buổi điểm danh.",
+                      );
+                    }}
+                  >
+                    {a.status === "OPEN" ? "Đóng" : "Mở lại"}
+                  </button>
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={async () => {
+                      await api(`/attendance/${a.id}`, "DELETE");
+                      refresh();
+                      toast("Đã xóa buổi điểm danh.");
+                    }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </>
+              )}
+            </div>
           </div>
         ))}
       </State>
@@ -730,7 +1035,100 @@ export function Attendance({
           )}
         </Dialog>
       )}
+      {qrSession && (
+        <Dialog title={`Điểm danh mã động · ${qrSession.title}`} onClose={() => setQrSession(null)}>
+          <DynamicQrPanel sessionId={qrSession.id} />
+        </Dialog>
+      )}
     </section>
+  );
+}
+function DynamicQrPanel({ sessionId }: { sessionId: string }) {
+  const [info, setInfo] = useState<Row | null>(null);
+  const [secLeft, setSecLeft] = useState(0);
+  React.useEffect(() => {
+    let alive = true;
+    async function load() {
+      try {
+        const res = await api(`/attendance/${sessionId}/qr-token`);
+        if (alive) {
+          setInfo(res);
+          setSecLeft(res.expires_in_seconds);
+        }
+      } catch {}
+    }
+    load();
+    const tick = setInterval(() => {
+      setSecLeft((s) => {
+        if (s <= 1) {
+          void load();
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => {
+      alive = false;
+      clearInterval(tick);
+    };
+  }, [sessionId]);
+  if (!info) return <p>Đang tạo mã điểm danh động…</p>;
+  const code = String(info.rotating_code || "000000");
+  // Deterministic visual 9x9 matrix seeded by rotating code for projector display
+  const cells = Array.from({ length: 81 }, (_, i) => {
+    const r = Math.floor(i / 9),
+      c = i % 9;
+    const corner =
+      (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
+    const bit = ((code.charCodeAt(i % code.length) * (i + 7)) >> (i % 4)) & 1;
+    return corner || bit === 1;
+  });
+  return (
+    <div style={{ textAlign: "center", padding: "10px 0" }}>
+      <p className="muted">
+        Mã tự động thay đổi mỗi {info.rotation_seconds} giây để hạn chế chia sẻ
+        ảnh chụp. Sinh viên nhập 6 số bên dưới vào ô điểm danh:
+      </p>
+      <div
+        style={{
+          display: "inline-grid",
+          gridTemplateColumns: "repeat(9, 14px)",
+          gap: 3,
+          padding: 14,
+          background: "#fff",
+          border: "2px solid var(--brand)",
+          borderRadius: 12,
+          margin: "10px auto 14px",
+        }}
+        aria-label={`Mã QR động ${code}`}
+      >
+        {cells.map((on, idx) => (
+          <span
+            key={idx}
+            style={{
+              width: 14,
+              height: 14,
+              borderRadius: 2,
+              background: on ? "#231416" : "transparent",
+            }}
+          />
+        ))}
+      </div>
+      <div
+        style={{
+          fontSize: 38,
+          fontWeight: 800,
+          letterSpacing: 8,
+          color: "var(--brand)",
+          fontFamily: "var(--font-heading)",
+        }}
+      >
+        {code}
+      </div>
+      <p style={{ marginTop: 10 }}>
+        <Badge tone="gold">Đổi mã sau {secLeft} giây</Badge>
+      </p>
+    </div>
   );
 }
 export function Rubrics({ sid }: { sid: string }) {
@@ -749,7 +1147,24 @@ export function Rubrics({ sid }: { sid: string }) {
       <State loading={loading} error={error} empty={!data?.length}>
         {(data || []).map((r: Row) => (
           <div className="panel" key={r.id}>
-            <h3>{r.title}</h3>
+            <div className="section-head">
+              <h3>{r.title}</h3>
+              <button
+                type="button"
+                className="button"
+                onClick={async () => {
+                  try {
+                    await api(`/rubrics/${r.id}`, "DELETE");
+                    refresh();
+                    toast("Đã xóa rubric.");
+                  } catch (e: any) {
+                    toast(e.message);
+                  }
+                }}
+              >
+                <Trash2 size={14} /> Xoá
+              </button>
+            </div>
             <div className="table-scroll">
               <table>
                 <thead>

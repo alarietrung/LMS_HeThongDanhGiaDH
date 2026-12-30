@@ -582,16 +582,40 @@ function Sis() {
             và cập nhật sẽ chạy trong một giao dịch.
           </p>
           <dl className="profile-details">
-            {Object.entries(preview.summary).map(([k, v]) => (
-              <React.Fragment key={k}>
-                <dt>{k}</dt>
-                <dd>{String(v)}</dd>
-              </React.Fragment>
-            ))}
+            {Object.entries(preview.summary)
+              .filter(([k]) => k !== "issues")
+              .map(([k, v]) => (
+                <React.Fragment key={k}>
+                  <dt>{k}</dt>
+                  <dd>{String(v)}</dd>
+                </React.Fragment>
+              ))}
           </dl>
+          {Array.isArray(preview.summary.issues) &&
+            preview.summary.issues.length > 0 && (
+              <div className="inline-error" style={{ margin: "12px 0" }}>
+                <strong>
+                  Phát hiện {preview.summary.issues.length} lỗi tham chiếu / xung
+                  đột cần xử lý trước khi đồng bộ:
+                </strong>
+                <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+                  {preview.summary.issues.map((msg: string, i: number) => (
+                    <li key={i}>{msg}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           <Form
             label="Thực hiện đồng bộ"
             onSubmit={async () => {
+              if (
+                Array.isArray(preview.summary.issues) &&
+                preview.summary.issues.length > 0
+              ) {
+                throw new Error(
+                  "Vui lòng sửa các lỗi tham chiếu/xung đột trong JSON trước khi thực hiện.",
+                );
+              }
               await api(`/admin/sis/${preview.id}/execute`, "POST", {});
               setPreview(null);
               refresh();
